@@ -1,0 +1,60 @@
+<?php
+$loggedIn = current_user_id() !== null;
+$currentPage = basename($_SERVER['PHP_SELF']);
+function nav_active($page, $current) {
+    return $page === $current ? ' active' : '';
+}
+?>
+<!DOCTYPE html>
+<html>
+<head>
+<meta charset="UTF-8">
+<script>
+(function () {
+    var saved = localStorage.getItem('theme');
+    if (saved === 'dark' || saved === 'light') {
+        document.documentElement.setAttribute('data-theme', saved);
+    }
+})();
+</script>
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<meta name="description" content="<?= htmlspecialchars($pageDescription ?? 'Check in to your classes with a check-in code and track your attendance.') ?>">
+<title><?= htmlspecialchars($pageTitle ?? 'Student Attendance System') ?></title>
+<link rel="icon" type="image/png" href="assets/favicon.png">
+<link rel="stylesheet" href="style.css?v=<?= @filemtime(__DIR__ . '/../style.css') ?>">
+</head>
+<body>
+<nav class="navbar">
+<a class="brand" href="index.php"><img src="assets/tarumt-logo.png" alt="TAR UMT" class="brand-logo">Student Attendance System</a>
+<div class="nav-links">
+<?php if ($loggedIn): ?>
+<a href="index.php" class="<?= trim(nav_active('index.php', $currentPage)) ?>">Home</a>
+<a href="courses.php" class="<?= trim(nav_active('courses.php', $currentPage)) ?>">Courses</a>
+<a href="schedule.php" class="<?= trim(nav_active('schedule.php', $currentPage)) ?>">Schedule</a>
+<a href="checkin.php" class="<?= trim(nav_active('checkin.php', $currentPage)) ?>">Check In</a>
+<a href="feedback.php" class="<?= trim(nav_active('feedback.php', $currentPage)) ?>">Feedback</a>
+<a href="about.php" class="<?= trim(nav_active('about.php', $currentPage)) ?>">About</a>
+<a href="contact.php" class="<?= trim(nav_active('contact.php', $currentPage)) ?>">Contact</a>
+<?php endif; ?>
+<?php if ($loggedIn): ?>
+<div class="user-menu">
+<button type="button" class="nav-user user-menu-trigger" aria-haspopup="true" aria-expanded="false">
+<span class="user-avatar"><?= htmlspecialchars(mb_strtoupper(mb_substr(current_user_name(), 0, 1))) ?></span> Hi, <?= htmlspecialchars(current_user_name()) ?>
+</button>
+<div class="user-menu-dropdown">
+<?php if (current_user_is_lecturer()): ?>
+<a href="sessions.php">My Classes</a>
+<?php else: ?>
+<a href="my_attendance.php">My Attendance</a>
+<?php endif; ?>
+<a href="account.php">My Account</a>
+<a href="logout.php">Logout</a>
+</div>
+</div>
+<?php else: ?>
+<a href="login.php">Login</a>
+<?php endif; ?>
+<button id="theme-toggle" class="theme-toggle" type="button" aria-label="Toggle dark mode">&#9728;</button>
+</div>
+</nav>
+<main class="container">
