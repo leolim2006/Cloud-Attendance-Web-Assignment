@@ -11,22 +11,24 @@ if (!$session) {
 }
 
 $flashError = $_SESSION['flash_error'] ?? null;
-unset($_SESSION['flash_error']);
+$flashSuccess = $_SESSION['flash_success'] ?? null;
+unset($_SESSION['flash_error'], $_SESSION['flash_success']);
 
 // Students enrolled in this course for the semester this session falls in.
 $semesterId = (int)(semester_for_date($conn, $session['session_date'])['id'] ?? 0);
 
 // Enrolled students who haven't checked in yet.
 $stmt = $conn->prepare('
-    SELECT u.id_number, u.name, u.email
+    SELECT u.id AS user_id, u.id_number, u.name, u.email, r.status AS excuse_status
     FROM enrolments e
     JOIN users u ON u.id = e.user_id
     LEFT JOIN attendance a ON a.session_id = ? AND a.user_id = e.user_id
+    LEFT JOIN absence_requests r ON r.session_id = ? AND r.user_id = e.user_id
     WHERE e.course_id = ? AND e.semester_id = ? AND a.id IS NULL
     ORDER BY u.name
 ');
 $courseId = (int)$session['course_id'];
-$stmt->bind_param('iii', $id, $courseId, $semesterId);
+$stmt->bind_param('iiii', $id, $id, $courseId, $semesterId);
 $stmt->execute();
 $notCheckedIn = $stmt->get_result()->fetch_all(MYSQLI_ASSOC);
 $stmt->close();
@@ -52,6 +54,7 @@ require 'partials/header.php';
 </div>
 </div>
 <?php if ($flashError): ?><p class="alert alert-error"><?= htmlspecialchars($flashError) ?></p><?php endif; ?>
+<?php if ($flashSuccess): ?><p class="alert alert-success"><?= htmlspecialchars($flashSuccess) ?></p><?php endif; ?>
 
 <section>
 <div class="card-grid">
@@ -115,12 +118,24 @@ e.g. for a student who had trouble checking in.</p>
 </div>
 <?php else: ?>
 <table>
-<tr><th>Student ID</th><th>Name</th><th>Email</th></tr>
+<?php $classStarted = strtotime($session['session_date'] . ' ' . $session['start_time']) <= time(); ?>
+<tr><th>Student ID</th><th>Name</th><th>Email</th><th>Absence Request</th><?php if ($classStarted): ?><th>Mark Manually</th><?php endif; ?></tr>
 <?php foreach ($notCheckedIn as $s): ?>
 <tr>
 <td><?= htmlspecialchars($s['id_number'] ?? '-') ?></td>
 <td><?= htmlspecialchars($s['name']) ?></td>
 <td><?= htmlspecialchars($s['email']) ?></td>
+<td><?= $s['excuse_status'] ? '<span class="badge ' . absence_badge_class($s['excuse_status']) . '">' . htmlspecialchars($s['excuse_status']) . '</span>' : '&mdash;' ?></td>
+<?php if ($classStarted): ?>
+<td>
+<form action="session_mark.php" method="post" style="display:inline" onsubmit="return confirm('Mark <?= htmlspecialchars($s['name'], ENT_QUOTES) ?> as ' + this.status.value + '?');">
+<input type="hidden" name="session_id" value="<?= (int)$session['id'] ?>">
+<input type="hidden" name="user_id" value="<?= (int)$s['user_id'] ?>">
+<select name="status" class="select-small"><option>Present</option><option>Late</option></select>
+<button type="submit" class="btn-small">Mark</button>
+</form>
+</td>
+<?php endif; ?>
 </tr>
 <?php endforeach; ?>
 </table>

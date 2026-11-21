@@ -375,6 +375,7 @@ function attendance_badge_class($status) {
         case 'Present': return 'badge-success';
         case 'Late':    return 'badge-warning';
         case 'Absent':  return 'badge-danger';
+        case 'Excused': return 'badge-accent';
         default:        return 'badge-neutral';
     }
 }
@@ -476,4 +477,180 @@ function course_exists($conn, $courseId) {
     $exists = (bool)$stmt->get_result()->fetch_assoc();
     $stmt->close();
     return $exists;
+}
+
+// ============================================================================
+// Group enhancements (AMIT3253 202609)
+// ============================================================================
+
+// --- Enhancement 1: Absence requests (valid reason / MC) --------------------
+
+// Fixed list so reasons can be counted and filtered (not free text).
+function absence_reason_types() {
+    return ['Medical (MC)', 'Family Emergency', 'University Event', 'Official Duty', 'Other'];
+}
+
+function absence_statuses() {
+    return ['Pending', 'Approved', 'Rejected'];
+}
+
+// A student may submit a request up to this many days after the class.
+const ABSENCE_REQUEST_DAYS = 7;
+
+// Detail text limits, checked on both the browser (minlength/maxlength) and
+// the server (the browser check alone can be bypassed).
+const ABSENCE_DETAILS_MIN = 10;
+const ABSENCE_DETAILS_MAX = 500;
+
+function absence_badge_class($status) {
+    switch ($status) {
+        case 'Approved': return 'badge-success';
+        case 'Rejected': return 'badge-danger';
+        default:         return 'badge-warning';
+    }
+}
+
+// Classes this student missed (ended, enrolled that semester, no check-in)
+// within the last ABSENCE_REQUEST_DAYS days that don't already have a
+// request - i.e. the classes they may submit a new request for.
+// $includeSessionId keeps the class of the request being edited in the list.
+function absence_eligible_sessions($conn, $userId, $includeSessionId = 0) {
+    $days = ABSENCE_REQUEST_DAYS;
+    $stmt = $conn->prepare("
+        SELECT s.id, s.session_date, s.start_time, s.end_time, s.class_type, c.code, c.name AS course_name
+        FROM class_sessions s
+        JOIN courses c ON c.id = s.course_id
+        JOIN enrolments e ON e.course_id = s.course_id AND e.user_id = ?
+             AND e.semester_id = " . semester_id_sql('s.session_date') . "
+        LEFT JOIN attendance a ON a.session_id = s.id AND a.user_id = ?
+        LEFT JOIN absence_requests r ON r.session_id = s.id AND r.user_id = ?
+        WHERE a.id IS NULL
+          AND TIMESTAMP(s.session_date, s.end_time) <= NOW()
+          AND s.session_date >= DATE_SUB(CURDATE(), INTERVAL $days DAY)
+          AND (r.id IS NULL OR s.id = ?)
+        ORDER BY s.session_date DESC, s.start_time DESC
+    ");
+    $stmt->bind_param('iiii', $userId, $userId, $userId, $includeSessionId);
+    $stmt->execute();
+    $rows = $stmt->get_result()->fetch_all(MYSQLI_ASSOC);
+    $stmt->close();
+    return $rows;
+}
+
+function session_option_label($s) {
+    return $s['code'] . ' ' . $s['class_type'] . ' - ' . date('D, d M Y', strtotime($s['session_date']))
+        . ', ' . format_time_range($s['start_time'], $s['end_time']);
+}
+
+// Validates the student's form input. Returns an error message or ''.
+function validate_absence_input($sessionId, $reasonType, $details, $eligible) {
+    $eligibleIds = array_map(fn($s) => (int)$s['id'], $eligible);
+    $len = mb_strlen($details);
+    if ($sessionId <= 0 || $reasonType === '' || $details === '') {
+        return 'All fields are required.';
+    }
+    if (!in_array($sessionId, $eligibleIds, true)) {
+        return 'You can only request an excuse for a class you missed in the last ' . ABSENCE_REQUEST_DAYS . ' days.';
+    }
+    if (!in_array($reasonType, absence_reason_types(), true)) {
+        return 'Please choose a valid reason.';
+    }
+    if ($len < ABSENCE_DETAILS_MIN || $len > ABSENCE_DETAILS_MAX) {
+        return 'Details must be between ' . ABSENCE_DETAILS_MIN . ' and ' . ABSENCE_DETAILS_MAX . ' characters.';
+    }
+    return '';
+}
+
+// --- Enhancement 2: Attendance report ---------------------------------------
+
+// Students below this attendance rate are flagged (TAR UMT's 80% rule).
+const ATTENDANCE_MIN_RATE = 80;
+
+// Per-student (or per-course) attendance counts for one semester.
+// A class counts as "held" once it has ended, or earlier if the student has
+// already checked in. Excused = no check-in but an Approved absence request.
+//   $groupBy = 'student' -> one row per enrolled student of $courseId
+//   $groupBy = 'course'  -> one row per course $userId is enrolled in
+function attendance_summary($conn, $semesterId, $groupBy, $id) {
+    $select = $groupBy === 'student'
+        ? 'u.id AS user_id, u.name, u.id_number, u.email'
+        : 'c.id AS course_id, c.code, c.name AS course_name';
+    $where  = $groupBy === 'student' ? 'e.course_id = ?' : 'e.user_id = ?';
+    $group  = $groupBy === 'student' ? 'u.id, u.name, u.id_number, u.email' : 'c.id, c.code, c.name';
+
+    $stmt = $conn->prepare("
+        SELECT $select,
+               COUNT(s.id) AS held,
+               COALESCE(SUM(a.status = 'Present'), 0) AS present,
+               COALESCE(SUM(a.status = 'Late'), 0) AS late,
+               COALESCE(SUM(a.id IS NULL AND r.status = 'Approved'), 0) AS excused
+        FROM enrolments e
+        JOIN users u ON u.id = e.user_id
+        JOIN courses c ON c.id = e.course_id
+        JOIN semesters sm ON sm.id = e.semester_id
+        LEFT JOIN class_sessions s ON s.course_id = e.course_id
+             AND s.session_date BETWEEN sm.start_date AND DATE_ADD(sm.start_date, INTERVAL sm.weeks * 7 - 1 DAY)
+             AND (TIMESTAMP(s.session_date, s.end_time) <= NOW()
+                  OR EXISTS (SELECT 1 FROM attendance a2 WHERE a2.session_id = s.id AND a2.user_id = e.user_id))
+        LEFT JOIN attendance a ON a.session_id = s.id AND a.user_id = e.user_id
+        LEFT JOIN absence_requests r ON r.session_id = s.id AND r.user_id = e.user_id
+        WHERE e.semester_id = ? AND $where
+        GROUP BY $group
+    ");
+    $stmt->bind_param('ii', $semesterId, $id);
+    $stmt->execute();
+    $rows = $stmt->get_result()->fetch_all(MYSQLI_ASSOC);
+    $stmt->close();
+
+    foreach ($rows as &$r) {
+        $r['held'] = (int)$r['held'];
+        $r['present'] = (int)$r['present'];
+        $r['late'] = (int)$r['late'];
+        $r['excused'] = (int)$r['excused'];
+        $r['absent'] = max(0, $r['held'] - $r['present'] - $r['late'] - $r['excused']);
+        // No class held yet = nothing missed, so show 100% rather than 0%.
+        $r['rate'] = $r['held'] > 0
+            ? round(($r['present'] + $r['late'] + $r['excused']) * 100 / $r['held'], 1)
+            : 100.0;
+    }
+    unset($r);
+    return $rows;
+}
+
+function rate_badge_class($rate) {
+    if ($rate < ATTENDANCE_MIN_RATE) return 'badge-danger';
+    if ($rate < 90) return 'badge-warning';
+    return 'badge-success';
+}
+
+// --- Cloud demo: which EC2 instance / AZ served this request ----------------
+
+// Reads the instance ID and Availability Zone from the EC2 instance metadata
+// service (IMDSv2: get a session token first, then read with it). The result
+// is cached in /tmp so only the first request on each instance pays the cost.
+// Off EC2 (e.g. local testing) the metadata service isn't there, so it falls
+// back to the hostname after a short timeout - and caches that too.
+function server_identity() {
+    $cache = sys_get_temp_dir() . '/amit3253_identity.json';
+    if (is_readable($cache)) {
+        $data = json_decode((string)file_get_contents($cache), true);
+        if (is_array($data)) {
+            return $data;
+        }
+    }
+    $identity = ['instance_id' => gethostname() ?: 'local', 'az' => 'local'];
+    $base = 'http://169.254.169.254/latest';
+    $token = @file_get_contents("$base/api/token", false, stream_context_create(['http' => [
+        'method' => 'PUT', 'timeout' => 1,
+        'header' => "X-aws-ec2-metadata-token-ttl-seconds: 300\r\n",
+    ]]));
+    if ($token) {
+        $ctx = stream_context_create(['http' => ['timeout' => 1, 'header' => "X-aws-ec2-metadata-token: $token\r\n"]]);
+        $iid = @file_get_contents("$base/meta-data/instance-id", false, $ctx);
+        $az  = @file_get_contents("$base/meta-data/placement/availability-zone", false, $ctx);
+        if ($iid) $identity['instance_id'] = $iid;
+        if ($az)  $identity['az'] = $az;
+    }
+    @file_put_contents($cache, json_encode($identity));
+    return $identity;
 }

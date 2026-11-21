@@ -18,15 +18,16 @@ $semesterEnd = $semester ? semester_end_date($semester) : '1970-01-01';
 // check-in) is "Pending".
 $stmt = $conn->prepare('
     SELECT s.session_date, s.start_time, s.end_time, s.class_type, s.venue, s.open_until,
-           c.code, c.name AS course_name, a.status, a.checked_in_at
+           s.id AS session_id, c.code, c.name AS course_name, a.status, a.checked_in_at, a.marked_by, r.id AS request_id, r.status AS request_status
     FROM class_sessions s
     JOIN courses c ON c.id = s.course_id
     JOIN enrolments e ON e.course_id = s.course_id AND e.user_id = ? AND e.semester_id = ?
     LEFT JOIN attendance a ON a.session_id = s.id AND a.user_id = ?
+    LEFT JOIN absence_requests r ON r.session_id = s.id AND r.user_id = ?
     WHERE s.session_date <= CURDATE() AND s.session_date BETWEEN ? AND ?
     ORDER BY s.session_date DESC, s.start_time DESC
 ');
-$stmt->bind_param('iiiss', $uid, $semesterId, $uid, $semesterStart, $semesterEnd);
+$stmt->bind_param('iiiiss', $uid, $semesterId, $uid, $uid, $semesterStart, $semesterEnd);
 $stmt->execute();
 $rows = $stmt->get_result()->fetch_all(MYSQLI_ASSOC);
 $stmt->close();
@@ -35,9 +36,16 @@ foreach ($rows as &$row) {
     if ($row['status'] === null) {
         $isToday = $row['session_date'] === date('Y-m-d');
         $row['status'] = $isToday && (session_is_open($row) || $row['end_time'] > date('H:i:s')) ? 'Pending' : 'Absent';
+        if ($row['status'] === 'Absent' && $row['request_status'] === 'Approved') {
+            $row['status'] = 'Excused';
+        }
     }
 }
 unset($row);
+
+// Enhancement 2: attendance % per course for this semester.
+$summary = $semesterId ? attendance_summary($conn, $semesterId, 'course', $uid) : [];
+$eligibleIds = array_map(fn($s) => (int)$s['id'], absence_eligible_sessions($conn, $uid));
 
 $pageTitle = 'My Attendance';
 require 'partials/header.php';
@@ -60,6 +68,20 @@ require 'partials/header.php';
 </form>
 <?php endif; ?>
 
+<?php if (!empty($summary)): ?>
+<div class="card-grid">
+<?php foreach ($summary as $c): ?>
+<div class="card">
+<h3><?= htmlspecialchars($c['code']) ?></h3>
+<p class="stat-value"><span class="badge <?= rate_badge_class($c['rate']) ?>" style="font-size:1.3rem"><?= $c['rate'] ?>%</span></p>
+<p class="stat-label"><?= htmlspecialchars($c['course_name']) ?><br>
+<?= $c['present'] ?> present &middot; <?= $c['late'] ?> late &middot; <?= $c['excused'] ?> excused &middot; <?= $c['absent'] ?> absent of <?= $c['held'] ?> class(es)</p>
+<?php if ($c['rate'] < ATTENDANCE_MIN_RATE): ?><p class="alert alert-error">Below <?= ATTENDANCE_MIN_RATE ?>% &mdash; you may be barred from the final exam.</p><?php endif; ?>
+</div>
+<?php endforeach; ?>
+</div>
+<?php endif; ?>
+
 <?php if (empty($rows)): ?>
 <div class="empty-state">
 <div class="empty-state-icon">&#128203;</div>
@@ -76,7 +98,14 @@ require 'partials/header.php';
 <td><?= htmlspecialchars($r['class_type']) ?></td>
 <td><?= htmlspecialchars($r['venue']) ?></td>
 <td><?= $r['checked_in_at'] ? htmlspecialchars(date('g:i a', strtotime($r['checked_in_at']))) : '&mdash;' ?></td>
-<td><span class="badge <?= attendance_badge_class($r['status']) ?>"><?= htmlspecialchars($r['status']) ?></span></td>
+<td><span class="badge <?= attendance_badge_class($r['status']) ?>"><?= htmlspecialchars($r['status']) ?></span>
+<?php if ($r['marked_by']): ?><br><span class="form-hint">marked by lecturer</span><?php endif; ?>
+<?php if ($r['status'] === 'Absent' && $r['request_status']): ?>
+<br><a class="form-hint" href="absence_requests.php">Request: <?= htmlspecialchars($r['request_status']) ?></a>
+<?php elseif ($r['status'] === 'Absent' && in_array((int)$r['session_id'], $eligibleIds, true)): ?>
+<br><a class="btn btn-secondary btn-small" href="absence_request_form.php?session_id=<?= (int)$r['session_id'] ?>">Submit reason</a>
+<?php endif; ?>
+</td>
 </tr>
 <?php endforeach; ?>
 </table>
