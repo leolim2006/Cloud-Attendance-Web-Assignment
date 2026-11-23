@@ -11,10 +11,10 @@ $success = '';
 if (current_user_is_lecturer()) {
     $error = 'Lecturers don\'t check in - open a class from My Classes and share its code with your class.';
 } elseif ($_SERVER['REQUEST_METHOD'] === 'POST') {
-    $code = strtoupper(trim($_POST['code'] ?? ''));
+    $code = trim($_POST['code'] ?? '');
 
-    if (!preg_match('/^[A-Z0-9]{6}$/', $code)) {
-        $error = 'Please enter the six-character code shown by your lecturer.';
+    if (!is_check_in_code($code)) {
+        $error = 'Please enter the 6-digit code shown by your lecturer.';
     } else {
         $conn->begin_transaction();
 
@@ -82,8 +82,8 @@ if (current_user_is_lecturer()) {
 // A scanned QR code opens checkin.php?code=XXXXXX. The code is only filled
 // in here: the student still taps Check In, so a link alone never records
 // attendance (and a code can't be checked in by someone just visiting a URL).
-$prefill = strtoupper(trim($_GET['code'] ?? ''));
-if (!preg_match('/^[A-Z0-9]{6}$/', $prefill)) {
+$prefill = trim($_GET['code'] ?? '');
+if (!is_check_in_code($prefill)) {
     $prefill = '';
 }
 
@@ -95,14 +95,14 @@ require 'partials/header.php';
 <?php if ($prefill && !$success && !$error): ?>
 <p class="alert alert-info">&#128247; QR code scanned. Tap <strong>Check In</strong> to confirm.</p>
 <?php else: ?>
-<p>Scan the QR code on the screen with your phone camera, or enter the six-character code your lecturer is showing.</p>
+<p>Scan the QR code on the screen with your phone camera, or enter the 6-digit code your lecturer is showing.</p>
 <?php endif; ?>
 <?php if ($error): ?><p class="alert alert-error"><?= htmlspecialchars($error) ?></p><?php endif; ?>
 <?php if ($success): ?><p class="alert alert-success"><?= htmlspecialchars($success) ?></p><?php endif; ?>
 <?php if (!current_user_is_lecturer()): ?>
 <form method="post">
 <label>Check-In Code <span class="required-mark">*</span>
-<input type="text" name="code" maxlength="6" placeholder="e.g. DEMO42" autocomplete="off" autofocus class="code-input" value="<?= htmlspecialchars($prefill) ?>" required>
+<input type="text" name="code" inputmode="numeric" pattern="[0-9]{6}" minlength="6" maxlength="6" title="6-digit code" placeholder="e.g. 482913" autocomplete="off" autofocus class="code-input" value="<?= htmlspecialchars($prefill) ?>" required>
 </label>
 <button type="submit" class="btn-block">Check In</button>
 </form>

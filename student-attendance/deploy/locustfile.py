@@ -39,9 +39,9 @@ class StudentUser(HttpUser):
 
     @task(2)
     def checkin(self):
-        # DEMO42 is the seeded open class; repeat check-ins hit the UNIQUE key
+        # 123456 is the seeded open class; repeat check-ins hit the UNIQUE key
         # and return "already checked in" - exercises the write + lock path.
-        self.client.post("/checkin.php", {"code": "DEMO42"}, name="POST /checkin.php")
+        self.client.post("/checkin.php", {"code": "123456"}, name="POST /checkin.php")
 
     @task(1)
     def absences(self):

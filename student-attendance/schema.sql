@@ -91,12 +91,12 @@ CREATE TABLE class_sessions (
 );
 
 -- Dates are relative to the day the schema is imported. Session 3 is today
--- and already open for check-in (until its end time) with code DEMO42, so the
+-- and already open for check-in (until its end time) with code 123456, so the
 -- check-in flow can be tried straight away.
 INSERT INTO class_sessions (course_id, session_date, start_time, end_time, venue, class_type, check_in_code, open_until) VALUES
-(1, DATE_SUB(CURDATE(), INTERVAL 7 DAY), '10:00:00', '12:00:00', 'Lecture Hall DK A', 'Lecture', 'H4KP7T', NULL),
-(2, DATE_SUB(CURDATE(), INTERVAL 6 DAY), '14:00:00', '16:00:00', 'Computer Lab K301', 'Practical', 'Q8MN3R', NULL),
-(1, CURDATE(), MAKETIME(HOUR(NOW()), 0, 0), LEAST(ADDTIME(MAKETIME(HOUR(NOW()), 0, 0), '02:00:00'), '23:59:00'), 'Lecture Hall DK A', 'Lecture', 'DEMO42', TIMESTAMP(CURDATE(), LEAST(ADDTIME(MAKETIME(HOUR(NOW()), 0, 0), '02:00:00'), '23:59:00'))),
+(1, DATE_SUB(CURDATE(), INTERVAL 7 DAY), '10:00:00', '12:00:00', 'Lecture Hall DK A', 'Lecture', '540817', NULL),
+(2, DATE_SUB(CURDATE(), INTERVAL 6 DAY), '14:00:00', '16:00:00', 'Computer Lab K301', 'Practical', '302965', NULL),
+(1, CURDATE(), MAKETIME(HOUR(NOW()), 0, 0), LEAST(ADDTIME(MAKETIME(HOUR(NOW()), 0, 0), '02:00:00'), '23:59:00'), 'Lecture Hall DK A', 'Lecture', '123456', TIMESTAMP(CURDATE(), LEAST(ADDTIME(MAKETIME(HOUR(NOW()), 0, 0), '02:00:00'), '23:59:00'))),
 (2, DATE_ADD(CURDATE(), INTERVAL 1 DAY), '14:00:00', '16:00:00', 'Computer Lab K301', 'Practical', NULL, NULL),
 (1, DATE_ADD(CURDATE(), INTERVAL 7 DAY), '10:00:00', '12:00:00', 'Lecture Hall DK A', 'Lecture', NULL, NULL);
 
