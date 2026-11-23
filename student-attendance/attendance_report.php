@@ -40,6 +40,9 @@ $avgRate = $rows ? round(array_sum(array_column($rows, 'rate')) / count($rows), 
 $bands = rate_distribution($rows);
 $bandMax = max(1, max($bands));
 $trend = $course ? session_trend($conn, $courseId, $semester, count($rows)) : [];
+// Count every class held, then chart only the latest 16 so the bars stay readable.
+$classesHeld = count($trend);
+$trend = array_slice($trend, -16);
 
 // Search (name / ID / email) and low-attendance filter.
 $rows = array_values(array_filter($rows, function ($r) use ($q, $onlyLow) {
@@ -61,9 +64,9 @@ if (($_GET['export'] ?? '') === 'csv' && $course) {
     header('Content-Type: text/csv; charset=utf-8');
     header('Content-Disposition: attachment; filename="attendance_' . preg_replace('/[^A-Za-z0-9]/', '', $course['code']) . '_' . date('Ymd') . '.csv"');
     $out = fopen('php://output', 'w');
-    fputcsv($out, ['Student ID', 'Name', 'Email', 'Classes Held', 'Present', 'Late', 'Excused', 'Absent', 'Attendance %', 'Below ' . ATTENDANCE_MIN_RATE . '%']);
+    fputcsv($out, ['Student ID', 'Name', 'Email', 'Classes Held', 'Present', 'Late', 'Excused', 'Absent', 'Attendance %', 'Below ' . ATTENDANCE_MIN_RATE . '%'], ",", "\"", "");
     foreach ($rows as $r) {
-        fputcsv($out, [$r['id_number'], $r['name'], $r['email'], $r['held'], $r['present'], $r['late'], $r['excused'], $r['absent'], $r['rate'], $r['rate'] < ATTENDANCE_MIN_RATE ? 'YES' : 'NO']);
+        fputcsv($out, [$r['id_number'], $r['name'], $r['email'], $r['held'], $r['present'], $r['late'], $r['excused'], $r['absent'], $r['rate'], $r['rate'] < ATTENDANCE_MIN_RATE ? 'YES' : 'NO'], ",", "\"", "");
     }
     fclose($out);
     exit;
@@ -125,7 +128,7 @@ require 'partials/header.php';
 <div class="card"><h3>Average Attendance</h3><p class="stat-value"><?= $avgRate ?>%</p><p class="stat-label">across all enrolled students</p></div>
 <div class="card"><h3>Below <?= ATTENDANCE_MIN_RATE ?>%</h3><p class="stat-value"><?= $lowCount ?></p><p class="stat-label">students need a warning</p>
 <?php if ($lowCount): ?><a class="btn btn-small btn-danger" href="<?= htmlspecialchars(report_url(['low' => 1, 'page' => null])) ?>">Show them</a><?php endif; ?></div>
-<div class="card"><h3>Classes Held</h3><p class="stat-value"><?= count($trend) ?></p><p class="stat-label">so far this semester (latest 16 shown below)</p></div>
+<div class="card"><h3>Classes Held</h3><p class="stat-value"><?= $classesHeld ?></p><p class="stat-label">so far this semester (latest 16 shown below)</p></div>
 </div>
 
 <div class="chart-grid">

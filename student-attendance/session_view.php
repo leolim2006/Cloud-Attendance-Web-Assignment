@@ -139,7 +139,7 @@ e.g. for a student who had trouble checking in.</p>
 <td><?= $s['excuse_status'] ? '<span class="badge ' . absence_badge_class($s['excuse_status']) . '">' . htmlspecialchars($s['excuse_status']) . '</span>' : '&mdash;' ?></td>
 <?php if ($classStarted): ?>
 <td>
-<form action="session_mark.php" method="post" style="display:inline" onsubmit="return confirm('Mark <?= htmlspecialchars($s['name'], ENT_QUOTES) ?> as ' + this.status.value + '?');">
+<form action="session_mark.php" method="post" style="display:inline" onsubmit="return confirm('Mark ' + <?= js_attr($s['name']) ?> + ' as ' + this.status.value + '?');">
 <input type="hidden" name="session_id" value="<?= (int)$session['id'] ?>">
 <input type="hidden" name="user_id" value="<?= (int)$s['user_id'] ?>">
 <select name="status" class="select-small"><option>Present</option><option>Late</option></select>

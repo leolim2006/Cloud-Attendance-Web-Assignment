@@ -19,9 +19,9 @@ if (!$course) {
 }
 
 if ($_SERVER['REQUEST_METHOD'] === 'POST') {
-    $code        = strtoupper(trim($_POST['code']));
-    $name        = trim($_POST['name']);
-    $lecturer_id = (int)$_POST['lecturer_id'] ?: null;
+    $code        = strtoupper(trim($_POST['code'] ?? ''));
+    $name        = trim($_POST['name'] ?? '');
+    $lecturer_id = (int)($_POST['lecturer_id'] ?? 0) ?: null;
 
     [$newImageUrl, $uploadError] = handle_image_upload($_FILES['image'] ?? null, $uploadDir, 'course');
     $image_url = $newImageUrl ?? $course['image_url'];
@@ -43,6 +43,10 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
         }
         $error = 'A course with this code already exists.';
         $stmt->close();
+        // The update failed, so the newly uploaded photo isn't used anywhere.
+        if ($newImageUrl) {
+            delete_image_file($newImageUrl, $uploadDir);
+        }
     }
     $course = array_merge($course, compact('code', 'name', 'lecturer_id'));
 }

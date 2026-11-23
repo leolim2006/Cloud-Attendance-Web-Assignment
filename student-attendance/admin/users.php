@@ -1,6 +1,7 @@
 <?php
 require '../config.php';
 require '../auth.php';
+require '../helpers.php';
 require_admin();
 
 $flashError = $_SESSION['flash_error'] ?? null;
@@ -31,7 +32,7 @@ require 'partials/header.php';
 <?php if ((int)$u['id'] === (int)$myId): ?>
 <span class="stat-label">(you)</span>
 <?php else: ?>
-<form action="user_toggle_admin.php" method="post" style="display:inline" onsubmit="return confirm('<?= $u['is_admin'] ? 'Remove admin access from ' : 'Grant admin access to ' ?><?= htmlspecialchars($u['name']) ?>?');">
+<form action="user_toggle_admin.php" method="post" style="display:inline" onsubmit="return confirm('<?= $u['is_admin'] ? 'Remove admin access from ' : 'Grant admin access to ' ?>' + <?= js_attr($u['name']) ?> + '?');">
 <input type="hidden" name="id" value="<?= (int)$u['id'] ?>">
 <button type="submit" class="btn btn-secondary btn-small"><?= $u['is_admin'] ? 'Revoke Admin' : 'Make Admin' ?></button>
 </form>

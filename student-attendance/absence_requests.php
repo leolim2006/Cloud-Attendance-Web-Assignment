@@ -93,7 +93,7 @@ Once your lecturer approves it, the class shows as <strong>Excused</strong> and 
 <td>
 <?php if ($r['status'] === 'Pending'): ?>
 <a class="btn btn-secondary btn-small" href="absence_request_form.php?id=<?= (int)$r['id'] ?>">Edit</a>
-<form action="absence_request_delete.php" method="post" style="display:inline" onsubmit="return confirm('Withdraw this absence request for <?= htmlspecialchars($r['code'], ENT_QUOTES) ?>? This cannot be undone.');">
+<form action="absence_request_delete.php" method="post" style="display:inline" onsubmit="return confirm('Withdraw this absence request for ' + <?= js_attr($r['code']) ?> + '? This cannot be undone.');">
 <input type="hidden" name="id" value="<?= (int)$r['id'] ?>">
 <button type="submit" class="btn-small btn-danger">Withdraw</button>
 </form>

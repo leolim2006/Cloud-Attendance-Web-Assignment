@@ -70,10 +70,15 @@ if (current_user_is_lecturer()) {
 
                 $stmt = $conn->prepare('INSERT INTO attendance (session_id, user_id, status) VALUES (?, ?, ?)');
                 $stmt->bind_param('iis', $sessionId, $uid, $status);
-                $stmt->execute();
+                $ok = $stmt->execute();
                 $stmt->close();
-                $conn->commit();
-                $success = 'Checked in to ' . $session['code'] . ' ' . $session['course_name'] . ' at ' . date('g:i a') . ' - marked ' . $status . '.';
+                if ($ok) {
+                    $conn->commit();
+                    $success = 'Checked in to ' . $session['code'] . ' ' . $session['course_name'] . ' at ' . date('g:i a') . ' - marked ' . $status . '.';
+                } else {
+                    $conn->rollback();
+                    $error = 'Could not record your check-in. Please try again.';
+                }
             }
         }
     }

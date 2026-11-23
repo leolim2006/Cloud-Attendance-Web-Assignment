@@ -21,13 +21,24 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST' && ($_POST['form'] ?? '') === 'profile
     $faculty       = trim($_POST['faculty'] ?? '');
     $date_of_birth = trim($_POST['date_of_birth'] ?? '');
 
+    $dob = DateTime::createFromFormat('!Y-m-d', $date_of_birth);
     if ($name === '' || $date_of_birth === '' || $faculty === '') {
         $profileError = 'All fields are required.';
+    } elseif (mb_strlen($name) > 100) {
+        $profileError = 'Name must be 100 characters or fewer.';
+    } elseif (!in_array($faculty, tarumt_faculties(), true)) {
+        $profileError = 'Please choose a faculty from the list.';
+    } elseif (!$dob || $dob->format('Y-m-d') !== $date_of_birth || $date_of_birth >= date('Y-m-d') || $date_of_birth < '1900-01-01') {
+        $profileError = 'Please enter a valid date of birth.';
     } else {
         $stmt = $conn->prepare('UPDATE users SET name = ?, faculty = ?, date_of_birth = ? WHERE id = ?');
         $stmt->bind_param('sssi', $name, $faculty, $date_of_birth, $uid);
-        $stmt->execute();
+        if (!$stmt->execute()) {
+            $profileError = 'Could not save your profile. Please try again.';
+        }
         $stmt->close();
+    }
+    if ($profileError === '') {
         $_SESSION['user_name'] = $name;
         $user['name'] = $name;
         $user['faculty'] = $faculty;
@@ -37,9 +48,9 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST' && ($_POST['form'] ?? '') === 'profile
 }
 
 if ($_SERVER['REQUEST_METHOD'] === 'POST' && ($_POST['form'] ?? '') === 'password') {
-    $current = $_POST['current_password'];
-    $new = $_POST['new_password'];
-    $confirm = $_POST['confirm_password'];
+    $current = $_POST['current_password'] ?? '';
+    $new = $_POST['new_password'] ?? '';
+    $confirm = $_POST['confirm_password'] ?? '';
 
     $stmt = $conn->prepare('SELECT password_hash FROM users WHERE id = ?');
     $stmt->bind_param('i', $uid);

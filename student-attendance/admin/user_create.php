@@ -23,6 +23,12 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
         $error = 'Please choose a valid account type.';
     } elseif ($name === '' || $email === '' || $password === '') {
         $error = 'Name, email and password are required.';
+    } elseif (!filter_var($email, FILTER_VALIDATE_EMAIL) || strlen($email) > 150) {
+        $error = 'Please enter a valid email address.';
+    } elseif (mb_strlen($name) > 100 || mb_strlen($id_number) > 20) {
+        $error = 'Name must be at most 100 characters and Student/Staff ID at most 20.';
+    } elseif ($needsProfile && !in_array($faculty, tarumt_faculties(), true)) {
+        $error = 'Please choose a faculty from the list.';
     } elseif ($needsProfile && ($id_number === '' || $faculty === '')) {
         $error = 'Student/Staff ID and faculty are required for student and lecturer accounts.';
     } elseif ($password !== $confirm) {
@@ -50,10 +56,15 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
             $conn->begin_transaction();
             $stmt = $conn->prepare('INSERT INTO users (name, email, password_hash, id_number, faculty, is_admin, role) VALUES (?, ?, ?, ?, ?, ?, ?)');
             $stmt->bind_param('sssssis', $name, $email, $password_hash, $id_number, $faculty, $is_admin, $role);
-            $stmt->execute();
+            $ok = $stmt->execute();
             $newId = $stmt->insert_id;
             $stmt->close();
-
+            if (!$ok) {
+                $conn->rollback();
+                $error = 'Could not create the account. Please try again.';
+            }
+        }
+        if ($error === '' && !$exists) {
             // Students can be enrolled in their courses for a semester
             // straight away; more can be added later from Enrolments.
             if ($account_type === 'student' && $semesterId > 0) {

@@ -8,9 +8,9 @@ $error = '';
 $uploadDir = __DIR__ . '/../uploads';
 
 if ($_SERVER['REQUEST_METHOD'] === 'POST') {
-    $code        = strtoupper(trim($_POST['code']));
-    $name        = trim($_POST['name']);
-    $lecturer_id = (int)$_POST['lecturer_id'] ?: null;
+    $code        = strtoupper(trim($_POST['code'] ?? ''));
+    $name        = trim($_POST['name'] ?? '');
+    $lecturer_id = (int)($_POST['lecturer_id'] ?? 0) ?: null;
 
     [$image_url, $uploadError] = handle_image_upload($_FILES['image'] ?? null, $uploadDir, 'course');
 

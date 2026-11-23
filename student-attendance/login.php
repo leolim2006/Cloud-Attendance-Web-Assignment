@@ -4,8 +4,8 @@ require 'auth.php';
 $error = '';
 
 if ($_SERVER['REQUEST_METHOD'] === 'POST') {
-    $email = trim($_POST['email']);
-    $password = $_POST['password'];
+    $email = trim($_POST['email'] ?? '');
+    $password = $_POST['password'] ?? '';
 
     $stmt = $conn->prepare('SELECT id, name, password_hash, is_admin, role FROM users WHERE email = ?');
     $stmt->bind_param('s', $email);
@@ -14,6 +14,9 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
     $stmt->close();
 
     if ($user && password_verify($password, $user['password_hash'])) {
+        // New session ID on login, so a session ID planted before login
+        // (session fixation) is useless afterwards.
+        session_regenerate_id(true);
         $_SESSION['user_id'] = $user['id'];
         $_SESSION['user_name'] = $user['name'];
         $_SESSION['is_admin'] = (bool)$user['is_admin'];
@@ -21,7 +24,8 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
         $next = $_SESSION['after_login'] ?? '';
         unset($_SESSION['after_login']);
         // Only follow a same-site path to a check-in link, never an outside URL.
-        $safeNext = preg_match('#^/[A-Za-z0-9_./-]*checkin\.php\?code=[0-9]{6}$#', $next) ? $next : '';
+        // (?!/) rejects "//host/..." - a protocol-relative URL to another site.
+        $safeNext = preg_match('#^/(?!/)[A-Za-z0-9_./-]*checkin\.php\?code=[0-9]{6}$#', $next) ? $next : '';
         header('Location: ' . ($user['is_admin'] ? 'admin/sessions.php' : ($safeNext ?: 'index.php')));
         exit;
     } else {

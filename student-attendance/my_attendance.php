@@ -52,9 +52,9 @@ if (($_GET['export'] ?? '') === 'csv') {
     header('Content-Type: text/csv; charset=utf-8');
     header('Content-Disposition: attachment; filename="my_attendance_' . date('Ymd') . '.csv"');
     $out = fopen('php://output', 'w');
-    fputcsv($out, ['Date', 'Start', 'End', 'Course Code', 'Course', 'Type', 'Venue', 'Checked In At', 'Status']);
+    fputcsv($out, ['Date', 'Start', 'End', 'Course Code', 'Course', 'Type', 'Venue', 'Checked In At', 'Status'], ",", "\"", "");
     foreach ($rows as $r) {
-        fputcsv($out, [$r['session_date'], substr($r['start_time'], 0, 5), substr($r['end_time'], 0, 5), $r['code'], $r['course_name'], $r['class_type'], $r['venue'], $r['checked_in_at'] ? date('H:i', strtotime($r['checked_in_at'])) : '', $r['status']]);
+        fputcsv($out, [$r['session_date'], substr($r['start_time'], 0, 5), substr($r['end_time'], 0, 5), $r['code'], $r['course_name'], $r['class_type'], $r['venue'], $r['checked_in_at'] ? date('H:i', strtotime($r['checked_in_at'])) : '', $r['status']], ",", "\"", "");
     }
     fclose($out);
     exit;

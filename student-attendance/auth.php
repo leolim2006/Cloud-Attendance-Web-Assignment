@@ -59,7 +59,38 @@ class DbSessionHandler implements SessionHandlerInterface {
 
 session_set_save_handler(new DbSessionHandler($conn), true);
 register_shutdown_function('session_write_close');
+// HttpOnly keeps the session cookie away from JavaScript; SameSite=Lax stops
+// the browser sending it on cross-site form posts (basic CSRF protection for
+// every POST form in the app). Secure only when the request came over HTTPS
+// (directly or via the load balancer), so plain-HTTP local testing still works.
+$isHttps = !empty($_SERVER['HTTPS']) && $_SERVER['HTTPS'] !== 'off'
+    || ($_SERVER['HTTP_X_FORWARDED_PROTO'] ?? '') === 'https';
+session_set_cookie_params([
+    'path' => '/',
+    'httponly' => true,
+    'samesite' => 'Lax',
+    'secure' => $isHttps,
+]);
 session_start();
+
+// Re-read the user's role on every request, so revoking admin access or
+// deleting an account takes effect immediately instead of at next login.
+if (!empty($_SESSION['user_id'])) {
+    $stmt = $conn->prepare('SELECT name, is_admin, role FROM users WHERE id = ?');
+    $stmt->bind_param('i', $_SESSION['user_id']);
+    $stmt->execute();
+    $sessionUser = $stmt->get_result()->fetch_assoc();
+    $stmt->close();
+    if ($sessionUser) {
+        $_SESSION['user_name'] = $sessionUser['name'];
+        $_SESSION['is_admin'] = (bool)$sessionUser['is_admin'];
+        $_SESSION['role'] = $sessionUser['role'];
+    } else {
+        $_SESSION = [];
+        session_regenerate_id(true);
+    }
+    unset($sessionUser);
+}
 
 function current_user_id() {
     return $_SESSION['user_id'] ?? null;

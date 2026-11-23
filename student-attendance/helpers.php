@@ -370,6 +370,14 @@ function is_check_in_code($code) {
     return (bool)preg_match('/^[0-9]{6}$/', $code);
 }
 
+// A value as a quoted JavaScript string literal, safe to put inside an HTML
+// attribute such as onsubmit="return confirm('Delete ' + [js_attr($name) here])".
+// Plain htmlspecialchars() isn't enough there: the browser decodes &#039;
+// back to ' before running the script, so a name like O'Brien breaks it.
+function js_attr($value) {
+    return htmlspecialchars(json_encode((string)$value, JSON_HEX_TAG | JSON_HEX_APOS | JSON_HEX_QUOT | JSON_HEX_AMP | JSON_UNESCAPED_UNICODE), ENT_QUOTES);
+}
+
 function attendance_badge_class($status) {
     switch ($status) {
         case 'Present': return 'badge-success';
@@ -655,7 +663,7 @@ function session_trend($conn, $courseId, $semester, $enrolled) {
         $r['rate'] = min(100, round((int)$r['attended'] * 100 / $enrolled, 1));
     }
     unset($r);
-    return array_slice($rows, -16);
+    return $rows;
 }
 
 // Courses where the student is below the 80% rule, or close to it (< 85%).

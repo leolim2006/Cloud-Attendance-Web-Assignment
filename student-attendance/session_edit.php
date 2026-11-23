@@ -29,8 +29,19 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
     } elseif (!semester_for_date($conn, $session_date)) {
         $error = 'That date is not within any semester.';
     } else {
-        $stmt = $conn->prepare('UPDATE class_sessions SET session_date=?, start_time=?, end_time=?, venue=?, class_type=? WHERE id=?');
-        $stmt->bind_param('sssssi', $session_date, $start_time, $end_time, $venue, $class_type, $id);
+        // If check-in is open and the class moves or its end time changes,
+        // make check-in follow the new end time (or close it if that has
+        // already passed or the class is no longer today) - otherwise it
+        // would still close at the old end time.
+        $openUntil = $session['open_until'];
+        $timingChanged = $session_date !== $session['session_date']
+            || substr($end_time, 0, 5) !== substr($session['end_time'], 0, 5);
+        if (session_is_open($session) && $timingChanged) {
+            $newEnd = strtotime($session_date . ' ' . $end_time);
+            $openUntil = ($session_date === date('Y-m-d') && $newEnd > time()) ? date('Y-m-d H:i:s', $newEnd) : null;
+        }
+        $stmt = $conn->prepare('UPDATE class_sessions SET session_date=?, start_time=?, end_time=?, venue=?, class_type=?, open_until=? WHERE id=?');
+        $stmt->bind_param('ssssssi', $session_date, $start_time, $end_time, $venue, $class_type, $openUntil, $id);
         $stmt->execute();
         $stmt->close();
         header('Location: session_view.php?id=' . $id);
