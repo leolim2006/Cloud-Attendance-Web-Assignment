@@ -359,15 +359,15 @@ function session_end_timestamp($session) {
     return strtotime($session['session_date'] . ' ' . $session['end_time']);
 }
 
-// Six characters, no look-alikes (0/O, 1/I/L), so a code read off a
-// projector screen is hard to mistype.
+// Six digits (000000 to 999999), so students can type it on a phone's
+// number pad. random_int() is a secure random source, so codes can't be guessed.
 function generate_check_in_code() {
-    $alphabet = 'ABCDEFGHJKMNPQRSTUVWXYZ23456789';
-    $code = '';
-    for ($i = 0; $i < 6; $i++) {
-        $code .= $alphabet[random_int(0, strlen($alphabet) - 1)];
-    }
-    return $code;
+    return str_pad((string)random_int(0, 999999), 6, '0', STR_PAD_LEFT);
+}
+
+// True when $code is exactly six digits.
+function is_check_in_code($code) {
+    return (bool)preg_match('/^[0-9]{6}$/', $code);
 }
 
 function attendance_badge_class($status) {
@@ -409,11 +409,6 @@ function lecturer_session($conn, $lecturerId, $sessionId) {
     return $session;
 }
 
-function monday_of($date) {
-    $ts = strtotime($date);
-    return date('Y-m-d', strtotime('-' . (date('N', $ts) - 1) . ' days', $ts));
-}
-
 // Last day (Sunday) of a semester.
 function semester_end_date($semester) {
     return date('Y-m-d', strtotime($semester['start_date'] . ' +' . ((int)$semester['weeks'] * 7 - 1) . ' days'));
@@ -443,10 +438,6 @@ function default_semester($conn) {
 }
 
 // Week number (1-based) of $date within $semester.
-function semester_week($semester, $date) {
-    return (int)floor((strtotime(monday_of($date)) - strtotime($semester['start_date'])) / (7 * 86400)) + 1;
-}
-
 // SQL expression for the id of the semester $dateExpr falls in (NULL if
 // none), e.g. semester_id_sql('s.session_date') inside a query about
 // class_sessions s. Enrolments are per semester, so "students enrolled for

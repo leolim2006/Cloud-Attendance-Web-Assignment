@@ -21,7 +21,7 @@ the AWS infrastructure (VPC, EC2, RDS, ELB, ASG) instead of writing app code fro
 
 **New in the November 2026 update**
 - **QR check-in:** when a lecturer opens check-in, the class page shows a QR code next to the
-  six-character code, with a full-screen projector view. Scanning it opens `checkin.php?code=...`
+  6-digit code, with a full-screen projector view. Scanning it opens `checkin.php?code=...`
   with the code filled in; the student still taps Check In, so a link alone never records
   attendance. If they are not logged in, they come straight back to the check-in after login.
 - **Charts:** the lecturer report shows students by attendance band and attendance per class.
@@ -42,7 +42,7 @@ the AWS infrastructure (VPC, EC2, RDS, ELB, ASG) instead of writing app code fro
 **Students**
 - See the courses they're enrolled in for a chosen semester on **My Courses**. Enrolment is done
   by the admin, not by students themselves.
-- **Check in** by entering the six-character code shown in class (homepage or `checkin.php`).
+- **Check in** by entering the 6-digit code shown in class (homepage or `checkin.php`).
   Check-in only works while the class is open for check-in, on the day of the class, for
   courses the student is enrolled in. Checking in more than 15 minutes after the start time is
   recorded as **Late**.
@@ -64,7 +64,7 @@ the AWS infrastructure (VPC, EC2, RDS, ELB, ASG) instead of writing app code fro
 - The admin sets up each semester's regular classes; lecturers add **extra or one-off classes**
   for their own courses (date, start/end time, venue, class type, optionally repeated weekly), and
   edit or delete their classes. A class students have already checked in to can't be deleted.
-- **Open check-in** on the day of the class: a fresh six-character code is generated each
+- **Open check-in** on the day of the class: a fresh 6-digit code is generated each
   time (no look-alike characters such as 0/O or 1/I), shown large for projecting. It stays open
   until the class's end time and then closes by itself; the lecturer can also close it early.
 - **Reopen after class**: once a class has ended, the lecturer can reopen check-in for 15
@@ -107,7 +107,7 @@ Seeded by `schema.sql`:
 | `student@example.com` | `student123` | Student |
 
 Today's **AMIT3253 Cloud Computing for Business** lecture is seeded as already open for
-check-in with code **`DEMO42`**, so you can log in as the student and check in straight away.
+check-in with code **`123456`**, so you can log in as the student and check in straight away.
 
 **Change these passwords (or the seed rows in `schema.sql`) before deploying anywhere beyond a
 local demo** — they're well-known credentials once this code is shared. There is **no public registration**: an admin creates every student, lecturer and admin account from **Users → Add User**.

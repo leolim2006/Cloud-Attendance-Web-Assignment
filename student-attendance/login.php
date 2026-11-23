@@ -21,7 +21,7 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
         $next = $_SESSION['after_login'] ?? '';
         unset($_SESSION['after_login']);
         // Only follow a same-site path to a check-in link, never an outside URL.
-        $safeNext = preg_match('#^/[A-Za-z0-9_./-]*checkin\.php\?code=[A-Z0-9]{6}$#', $next) ? $next : '';
+        $safeNext = preg_match('#^/[A-Za-z0-9_./-]*checkin\.php\?code=[0-9]{6}$#', $next) ? $next : '';
         header('Location: ' . ($user['is_admin'] ? 'admin/sessions.php' : ($safeNext ?: 'index.php')));
         exit;
     } else {

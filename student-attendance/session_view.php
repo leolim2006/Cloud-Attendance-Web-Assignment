@@ -83,7 +83,7 @@ require 'partials/header.php';
 <?php else: ?>
 <p><span class="badge badge-neutral">Closed</span></p>
 <?php if ($isToday && session_end_timestamp($session) > time()): ?>
-<p>Opening check-in generates a fresh six-character code. It closes automatically at
+<p>Opening check-in generates a fresh 6-digit code. It closes automatically at
 <?= htmlspecialchars(date('g:i a', session_end_timestamp($session))) ?>, when the class ends.</p>
 <form action="session_toggle.php" method="post">
 <input type="hidden" name="id" value="<?= (int)$session['id'] ?>">
