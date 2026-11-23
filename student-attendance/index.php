@@ -34,6 +34,16 @@ if ($uid && $isLecturer) {
     $stmt->execute();
     $myCourses = $stmt->get_result()->fetch_all(MYSQLI_ASSOC);
     $stmt->close();
+
+    // At-risk students (below 80%) per course this semester.
+    $curSem = semester_for_date($conn, date('Y-m-d'));
+    foreach ($myCourses as &$mc) {
+        $sum = $curSem ? attendance_summary($conn, (int)$curSem['id'], 'student', (int)$mc['id']) : [];
+        $mc['at_risk'] = count(array_filter($sum, fn($r) => $r['held'] > 0 && $r['rate'] < ATTENDANCE_MIN_RATE));
+        $mc['avg_rate'] = $sum ? round(array_sum(array_column($sum, 'rate')) / count($sum), 1) : null;
+    }
+    unset($mc);
+    $totalAtRisk = array_sum(array_column($myCourses, 'at_risk'));
 } elseif ($uid) {
     $stmt = $conn->prepare('
         SELECT s.*, c.code, c.name AS course_name, a.status AS my_status
@@ -62,6 +72,10 @@ if ($uid && $isLecturer) {
     $stmt->execute();
     $recentCheckIns = $stmt->get_result()->fetch_all(MYSQLI_ASSOC);
     $stmt->close();
+
+    $curSem = semester_for_date($conn, date('Y-m-d'));
+    $mySummary = $curSem ? attendance_summary($conn, (int)$curSem['id'], 'course', $uid) : [];
+    $risks = attendance_risks($mySummary);
 } else {
     $allCourses = $conn->query('
         SELECT c.*, u.name AS lecturer_name
@@ -75,7 +89,7 @@ require 'partials/header.php';
 ?>
 <section class="hero">
 <h1>Student Attendance System</h1>
-<p>Check in to class with a six-character check-in code &mdash; no more passing a paper list around.</p>
+<p>Scan the QR code in class or type the six-character code &mdash; no more passing a paper list around.</p>
 </section>
 
 <?php if (!$uid): ?>
@@ -96,6 +110,9 @@ require 'partials/header.php';
 </section>
 
 <?php elseif ($isLecturer): ?>
+<?php if (!empty($totalAtRisk)): ?>
+<p class="alert alert-warning">&#9888; <strong><?= (int)$totalAtRisk ?> student<?= $totalAtRisk == 1 ? ' is' : 's are' ?></strong> below <?= ATTENDANCE_MIN_RATE ?>% attendance in your courses this semester. <a href="attendance_report.php?low=1">Review them in the report</a>.</p>
+<?php endif; ?>
 <section>
 <h2>Today's Classes</h2>
 <?php if (empty($todaySessions)): ?>
@@ -137,6 +154,10 @@ require 'partials/header.php';
 <span class="badge badge-accent"><?= htmlspecialchars($c['code']) ?></span>
 <h3><?= htmlspecialchars($c['name']) ?></h3>
 <p><?= (int)$c['enrolled'] ?> student<?= (int)$c['enrolled'] === 1 ? '' : 's' ?> enrolled this semester</p>
+<?php if ($c['avg_rate'] !== null): ?>
+<?= rate_bar($c['avg_rate'], 'Average') ?>
+<p class="stat-label">Average <?= $c['avg_rate'] ?>%<?php if ($c['at_risk']): ?> &middot; <a href="attendance_report.php?course_id=<?= (int)$c['id'] ?>&amp;low=1" class="risk-link"><?= (int)$c['at_risk'] ?> below <?= ATTENDANCE_MIN_RATE ?>%</a><?php endif; ?></p>
+<?php endif; ?>
 <a class="btn" href="session_create.php?course_id=<?= (int)$c['id'] ?>">+ Schedule Class</a>
 </div>
 <?php endforeach; ?>
@@ -146,6 +167,27 @@ require 'partials/header.php';
 </section>
 
 <?php else: ?>
+<?php foreach ($risks['below'] as $c): ?>
+<p class="alert alert-error">&#9888; Your attendance for <strong><?= htmlspecialchars($c['code']) ?> <?= htmlspecialchars($c['course_name']) ?></strong> is <?= $c['rate'] ?>%, below the <?= ATTENDANCE_MIN_RATE ?>% rule. <a href="my_attendance.php">See details</a>.</p>
+<?php endforeach; ?>
+<?php foreach ($risks['near'] as $c): ?>
+<p class="alert alert-warning">&#9888; <strong><?= htmlspecialchars($c['code']) ?></strong> is at <?= $c['rate'] ?>%, close to the <?= ATTENDANCE_MIN_RATE ?>% limit.</p>
+<?php endforeach; ?>
+<?php if (!empty($mySummary)): ?>
+<section>
+<h2>My Attendance This Semester</h2>
+<div class="card chart-card">
+<div class="hbar-chart">
+<?php foreach ($mySummary as $c): ?>
+<div class="hbar-row"><span class="hbar-label"><?= htmlspecialchars($c['code']) ?></span>
+<div class="hbar-track"><div class="hbar-fill <?= $c['rate'] < ATTENDANCE_MIN_RATE ? 'bar-danger' : ($c['rate'] < 90 ? 'bar-warning' : 'bar-success') ?>" style="width:<?= max(1, $c['rate']) ?>%"></div><div class="rate-bar-min" style="left:<?= ATTENDANCE_MIN_RATE ?>%"></div></div>
+<span class="hbar-value"><?= $c['rate'] ?>%</span></div>
+<?php endforeach; ?>
+</div>
+<p class="stat-label">The line marks the <?= ATTENDANCE_MIN_RATE ?>% minimum. <a href="my_attendance.php">Full record</a></p>
+</div>
+</section>
+<?php endif; ?>
 <section>
 <h2>Check In</h2>
 <div class="form-card" style="max-width:560px; margin:0 0 24px;">

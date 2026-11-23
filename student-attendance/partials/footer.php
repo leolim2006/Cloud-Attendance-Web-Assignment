@@ -28,6 +28,8 @@
 </div>
 <div class="footer-bottom">
 <p>&copy; <?= date('Y') ?> Student Attendance System &middot; AMIT3253 Sample Project</p>
+<?php $srv = function_exists('server_identity') ? server_identity() : null; ?>
+<?php if ($srv): ?><p class="served-by">Served by <code><?= htmlspecialchars($srv['instance_id']) ?></code> in <code><?= htmlspecialchars($srv['az']) ?></code></p><?php endif; ?>
 </div>
 </footer>
 <div id="lightbox" class="lightbox-overlay">
@@ -112,6 +114,16 @@
             toggle.innerHTML = showing ? EYE_OPEN : EYE_CLOSED;
             toggle.setAttribute('aria-label', showing ? 'Show password' : 'Hide password');
         });
+    });
+})();
+</script>
+<script>
+(function () {
+    var t = document.getElementById('nav-toggle'), links = document.getElementById('nav-links');
+    if (!t || !links) return;
+    t.addEventListener('click', function () {
+        var open = links.classList.toggle('open');
+        t.setAttribute('aria-expanded', open ? 'true' : 'false');
     });
 })();
 </script>

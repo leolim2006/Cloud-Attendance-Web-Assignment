@@ -11,22 +11,24 @@ if (!$session) {
 }
 
 $flashError = $_SESSION['flash_error'] ?? null;
-unset($_SESSION['flash_error']);
+$flashSuccess = $_SESSION['flash_success'] ?? null;
+unset($_SESSION['flash_error'], $_SESSION['flash_success']);
 
 // Students enrolled in this course for the semester this session falls in.
 $semesterId = (int)(semester_for_date($conn, $session['session_date'])['id'] ?? 0);
 
 // Enrolled students who haven't checked in yet.
 $stmt = $conn->prepare('
-    SELECT u.id_number, u.name, u.email
+    SELECT u.id AS user_id, u.id_number, u.name, u.email, r.status AS excuse_status
     FROM enrolments e
     JOIN users u ON u.id = e.user_id
     LEFT JOIN attendance a ON a.session_id = ? AND a.user_id = e.user_id
+    LEFT JOIN absence_requests r ON r.session_id = ? AND r.user_id = e.user_id
     WHERE e.course_id = ? AND e.semester_id = ? AND a.id IS NULL
     ORDER BY u.name
 ');
 $courseId = (int)$session['course_id'];
-$stmt->bind_param('iii', $id, $courseId, $semesterId);
+$stmt->bind_param('iiii', $id, $id, $courseId, $semesterId);
 $stmt->execute();
 $notCheckedIn = $stmt->get_result()->fetch_all(MYSQLI_ASSOC);
 $stmt->close();
@@ -52,6 +54,7 @@ require 'partials/header.php';
 </div>
 </div>
 <?php if ($flashError): ?><p class="alert alert-error"><?= htmlspecialchars($flashError) ?></p><?php endif; ?>
+<?php if ($flashSuccess): ?><p class="alert alert-success"><?= htmlspecialchars($flashSuccess) ?></p><?php endif; ?>
 
 <section>
 <div class="card-grid">
@@ -61,7 +64,18 @@ require 'partials/header.php';
 <p><span class="badge badge-success">Open</span>
 <?= strtotime($session['open_until']) > session_end_timestamp($session) ? 'Reopened' : 'Open' ?> until
 <strong><?= htmlspecialchars(date('g:i a', strtotime($session['open_until']))) ?></strong>, then closes automatically. Show this code to the class:</p>
+<?php
+    $scheme = (($_SERVER['HTTP_X_FORWARDED_PROTO'] ?? '') === 'https' || !empty($_SERVER['HTTPS'])) ? 'https' : 'http';
+    $checkinUrl = $scheme . '://' . ($_SERVER['HTTP_HOST'] ?? 'localhost') . rtrim(dirname($_SERVER['SCRIPT_NAME']), '/') . '/checkin.php?code=' . rawurlencode($session['check_in_code']);
+?>
+<div class="qr-panel" id="qr-panel">
+<div class="qr-box" id="qr-box" data-url="<?= htmlspecialchars($checkinUrl) ?>" role="img" aria-label="QR code for check-in"></div>
+<div>
 <div class="code-display"><?= htmlspecialchars($session['check_in_code']) ?></div>
+<p class="stat-label">Students scan the QR code with their phone camera, or type the code on the Check In page.</p>
+<button type="button" class="btn btn-secondary btn-small" id="qr-fullscreen">&#9974; Show on projector</button>
+</div>
+</div>
 <form action="session_toggle.php" method="post">
 <input type="hidden" name="id" value="<?= (int)$session['id'] ?>">
 <button type="submit" class="btn btn-danger">Close Check-In</button>
@@ -115,12 +129,24 @@ e.g. for a student who had trouble checking in.</p>
 </div>
 <?php else: ?>
 <table>
-<tr><th>Student ID</th><th>Name</th><th>Email</th></tr>
+<?php $classStarted = strtotime($session['session_date'] . ' ' . $session['start_time']) <= time(); ?>
+<tr><th>Student ID</th><th>Name</th><th>Email</th><th>Absence Request</th><?php if ($classStarted): ?><th>Mark Manually</th><?php endif; ?></tr>
 <?php foreach ($notCheckedIn as $s): ?>
 <tr>
 <td><?= htmlspecialchars($s['id_number'] ?? '-') ?></td>
 <td><?= htmlspecialchars($s['name']) ?></td>
 <td><?= htmlspecialchars($s['email']) ?></td>
+<td><?= $s['excuse_status'] ? '<span class="badge ' . absence_badge_class($s['excuse_status']) . '">' . htmlspecialchars($s['excuse_status']) . '</span>' : '&mdash;' ?></td>
+<?php if ($classStarted): ?>
+<td>
+<form action="session_mark.php" method="post" style="display:inline" onsubmit="return confirm('Mark <?= htmlspecialchars($s['name'], ENT_QUOTES) ?> as ' + this.status.value + '?');">
+<input type="hidden" name="session_id" value="<?= (int)$session['id'] ?>">
+<input type="hidden" name="user_id" value="<?= (int)$s['user_id'] ?>">
+<select name="status" class="select-small"><option>Present</option><option>Late</option></select>
+<button type="submit" class="btn-small">Mark</button>
+</form>
+</td>
+<?php endif; ?>
 </tr>
 <?php endforeach; ?>
 </table>
@@ -173,4 +199,24 @@ e.g. for a student who had trouble checking in.</p>
 })();
 </script>
 <p><a class="btn btn-secondary btn-small" href="sessions.php">Back to my classes</a></p>
+<script src="assets/js/qrcode.js"></script>
+<script>
+(function () {
+    var box = document.getElementById('qr-box');
+    if (!box || typeof qrcode !== 'function') return;
+    var qr = qrcode(0, 'M');
+    qr.addData(box.getAttribute('data-url'));
+    qr.make();
+    box.innerHTML = qr.createSvgTag({ cellSize: 6, margin: 2, scalable: true });
+    var panel = document.getElementById('qr-panel');
+    var btn = document.getElementById('qr-fullscreen');
+    btn.addEventListener('click', function () {
+        panel.classList.toggle('qr-projector');
+        btn.innerHTML = panel.classList.contains('qr-projector') ? '&#10005; Close' : '&#9974; Show on projector';
+    });
+    document.addEventListener('keydown', function (e) {
+        if (e.key === 'Escape' && panel.classList.contains('qr-projector')) btn.click();
+    });
+})();
+</script>
 <?php require 'partials/footer.php'; ?>

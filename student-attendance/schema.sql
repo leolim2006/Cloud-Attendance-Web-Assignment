@@ -106,13 +106,65 @@ CREATE TABLE attendance (
   user_id INT NOT NULL,
   status ENUM('Present', 'Late') NOT NULL DEFAULT 'Present',
   checked_in_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP,
+  -- Enhancement 2: set when a lecturer marks the student manually (e.g. the
+  -- student's phone died); NULL for a normal check-in with the code.
+  marked_by INT NULL,
   UNIQUE KEY uniq_attendance (session_id, user_id),
   FOREIGN KEY (session_id) REFERENCES class_sessions(id),
-  FOREIGN KEY (user_id) REFERENCES users(id)
+  FOREIGN KEY (user_id) REFERENCES users(id),
+  FOREIGN KEY (marked_by) REFERENCES users(id) ON DELETE SET NULL
 );
 
 INSERT INTO attendance (session_id, user_id, status, checked_in_at) VALUES
 (1, 3, 'Present', TIMESTAMP(DATE_SUB(CURDATE(), INTERVAL 7 DAY), '10:04:00'));
+
+-- ---------------------------------------------------------------------------
+-- Enhancement 1: absence requests (valid reason / MC). One request per
+-- student per class (unique key), so a double submit can't create two.
+-- An Approved request turns an Absent class into "Excused".
+-- ---------------------------------------------------------------------------
+CREATE TABLE absence_requests (
+  id INT AUTO_INCREMENT PRIMARY KEY,
+  session_id INT NOT NULL,
+  user_id INT NOT NULL,
+  reason_type VARCHAR(30) NOT NULL,
+  details VARCHAR(500) NOT NULL,
+  status ENUM('Pending', 'Approved', 'Rejected') NOT NULL DEFAULT 'Pending',
+  lecturer_note VARCHAR(255) NULL,
+  reviewed_by INT NULL,
+  reviewed_at DATETIME NULL,
+  created_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP,
+  updated_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP ON UPDATE CURRENT_TIMESTAMP,
+  UNIQUE KEY uniq_request (session_id, user_id),
+  INDEX idx_status (status),
+  FOREIGN KEY (session_id) REFERENCES class_sessions(id) ON DELETE CASCADE,
+  FOREIGN KEY (user_id) REFERENCES users(id) ON DELETE CASCADE,
+  FOREIGN KEY (reviewed_by) REFERENCES users(id) ON DELETE SET NULL
+);
+
+-- The demo student missed last week's AACS2304 practical (session 2) and has
+-- a pending MC request for it, so the lecturer's review page has something
+-- to approve straight away.
+INSERT INTO absence_requests (session_id, user_id, reason_type, details) VALUES
+(2, 3, 'Medical (MC)', 'Fever and sore throat, visited the campus clinic. MC from Klinik Kesihatan, 1 day.');
+
+-- More demo students (password: student123) so the lecturer's attendance
+-- report has a realistic mix of Present / Late / Absent / Excused.
+INSERT INTO users (name, email, password_hash, id_number, faculty, role) VALUES
+('Tan Wei Ming', 'weiming@example.com', '$2y$10$3kkHog6vhyue9Syxkx8ohe8Q6.wBphgtVxgwRB7cLPzLWBtjrC8Kq', '2409124', 'Faculty of Computing and Information Technology', 'student'),
+('Nur Aisyah', 'aisyah@example.com', '$2y$10$3kkHog6vhyue9Syxkx8ohe8Q6.wBphgtVxgwRB7cLPzLWBtjrC8Kq', '2409125', 'Faculty of Computing and Information Technology', 'student'),
+('Rajesh Kumar', 'rajesh@example.com', '$2y$10$3kkHog6vhyue9Syxkx8ohe8Q6.wBphgtVxgwRB7cLPzLWBtjrC8Kq', '2409126', 'Faculty of Computing and Information Technology', 'student'),
+('Lee Jia Hui', 'jiahui@example.com', '$2y$10$3kkHog6vhyue9Syxkx8ohe8Q6.wBphgtVxgwRB7cLPzLWBtjrC8Kq', '2409127', 'Faculty of Computing and Information Technology', 'student');
+INSERT INTO enrolments (user_id, course_id, semester_id) VALUES
+(4, 1, 1), (4, 2, 1), (5, 1, 1), (5, 2, 1), (6, 1, 1), (6, 2, 1), (7, 1, 1), (7, 2, 1);
+INSERT INTO attendance (session_id, user_id, status, checked_in_at) VALUES
+(1, 4, 'Present', TIMESTAMP(DATE_SUB(CURDATE(), INTERVAL 7 DAY), '10:02:00')),
+(1, 5, 'Late',    TIMESTAMP(DATE_SUB(CURDATE(), INTERVAL 7 DAY), '10:21:00')),
+(1, 7, 'Present', TIMESTAMP(DATE_SUB(CURDATE(), INTERVAL 7 DAY), '10:05:00')),
+(2, 4, 'Present', TIMESTAMP(DATE_SUB(CURDATE(), INTERVAL 6 DAY), '14:03:00')),
+(2, 7, 'Present', TIMESTAMP(DATE_SUB(CURDATE(), INTERVAL 6 DAY), '14:01:00'));
+INSERT INTO absence_requests (session_id, user_id, reason_type, details, status, lecturer_note, reviewed_by, reviewed_at) VALUES
+(2, 5, 'University Event', 'Representing TAR UMT at the inter-varsity hackathon, letter from the Student Affairs Office.', 'Approved', 'Letter verified.', 2, NOW());
 
 CREATE TABLE feedback (
   id INT AUTO_INCREMENT PRIMARY KEY,

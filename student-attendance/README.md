@@ -19,6 +19,22 @@ the AWS infrastructure (VPC, EC2, RDS, ELB, ASG) instead of writing app code fro
 > **class**. In the code it's a row in the `class_sessions` table, and its pages are `sessions.php`
 > and `session_*.php`. This is unrelated to the PHP login sessions stored in the `sessions` table.
 
+**New in the November 2026 update**
+- **QR check-in:** when a lecturer opens check-in, the class page shows a QR code next to the
+  six-character code, with a full-screen projector view. Scanning it opens `checkin.php?code=...`
+  with the code filled in; the student still taps Check In, so a link alone never records
+  attendance. If they are not logged in, they come straight back to the check-in after login.
+- **Charts:** the lecturer report shows students by attendance band and attendance per class.
+  Students see a bar per course on the homepage and on My Attendance. All charts are plain
+  HTML/CSS, so no chart library is loaded.
+- **Low-attendance warnings:** students see a red banner for any course below 80% and an amber
+  one below 85%. Lecturers see how many students are below 80% on the homepage and per course,
+  and those rows are highlighted in the report.
+- **CSV export:** lecturers already had it on the report; students can now download their own
+  record from My Attendance.
+- **New look:** Inter font, dark navy navigation bar, a menu button on phones, softer cards
+  and tables, and tables that scroll sideways on small screens.
+
 **Semesters**
 - A year has two **long semesters (14 weeks)** and one **short semester (7 weeks)**, set up by the
   admin. Students are enrolled per semester, and every class falls within a semester.

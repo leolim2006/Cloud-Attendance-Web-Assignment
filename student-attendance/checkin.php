@@ -79,20 +79,32 @@ if (current_user_is_lecturer()) {
     }
 }
 
+// A scanned QR code opens checkin.php?code=XXXXXX. The code is only filled
+// in here: the student still taps Check In, so a link alone never records
+// attendance (and a code can't be checked in by someone just visiting a URL).
+$prefill = strtoupper(trim($_GET['code'] ?? ''));
+if (!preg_match('/^[A-Z0-9]{6}$/', $prefill)) {
+    $prefill = '';
+}
+
 $pageTitle = 'Check In';
 require 'partials/header.php';
 ?>
 <div class="form-card">
 <h1>Check In to Class</h1>
-<p>Enter the six-character code your lecturer is showing in class.</p>
+<?php if ($prefill && !$success && !$error): ?>
+<p class="alert alert-info">&#128247; QR code scanned. Tap <strong>Check In</strong> to confirm.</p>
+<?php else: ?>
+<p>Scan the QR code on the screen with your phone camera, or enter the six-character code your lecturer is showing.</p>
+<?php endif; ?>
 <?php if ($error): ?><p class="alert alert-error"><?= htmlspecialchars($error) ?></p><?php endif; ?>
 <?php if ($success): ?><p class="alert alert-success"><?= htmlspecialchars($success) ?></p><?php endif; ?>
 <?php if (!current_user_is_lecturer()): ?>
 <form method="post">
 <label>Check-In Code <span class="required-mark">*</span>
-<input type="text" name="code" maxlength="6" placeholder="e.g. DEMO42" autocomplete="off" autofocus class="code-input" required>
+<input type="text" name="code" maxlength="6" placeholder="e.g. DEMO42" autocomplete="off" autofocus class="code-input" value="<?= htmlspecialchars($prefill) ?>" required>
 </label>
-<button type="submit">Check In</button>
+<button type="submit" class="btn-block">Check In</button>
 </form>
 <?php endif; ?>
 <p class="form-hint" style="margin-top:16px;">Checking in more than <?= LATE_AFTER_MINUTES ?> minutes after the class starts is recorded as Late.</p>
