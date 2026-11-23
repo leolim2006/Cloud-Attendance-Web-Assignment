@@ -21,12 +21,15 @@ function nav_active($page, $current) {
 <meta name="description" content="<?= htmlspecialchars($pageDescription ?? 'Check in to your classes with a check-in code and track your attendance.') ?>">
 <title><?= htmlspecialchars($pageTitle ?? 'Student Attendance System') ?></title>
 <link rel="icon" type="image/png" href="assets/favicon.png">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&display=swap">
 <link rel="stylesheet" href="style.css?v=<?= @filemtime(__DIR__ . '/../style.css') ?>">
 </head>
 <body>
 <nav class="navbar">
 <a class="brand" href="index.php"><img src="assets/tarumt-logo.png" alt="TAR UMT" class="brand-logo">Student Attendance System</a>
-<div class="nav-links">
+<button type="button" class="nav-toggle" id="nav-toggle" aria-label="Open menu" aria-expanded="false"><span></span><span></span><span></span></button>
+<div class="nav-links" id="nav-links">
 <?php if ($loggedIn): ?>
 <a href="index.php" class="<?= trim(nav_active('index.php', $currentPage)) ?>">Home</a>
 <a href="courses.php" class="<?= trim(nav_active('courses.php', $currentPage)) ?>">Courses</a>

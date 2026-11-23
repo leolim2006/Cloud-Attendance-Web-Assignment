@@ -117,5 +117,15 @@
     });
 })();
 </script>
+<script>
+(function () {
+    var t = document.getElementById('nav-toggle'), links = document.getElementById('nav-links');
+    if (!t || !links) return;
+    t.addEventListener('click', function () {
+        var open = links.classList.toggle('open');
+        t.setAttribute('aria-expanded', open ? 'true' : 'false');
+    });
+})();
+</script>
 </body>
 </html>

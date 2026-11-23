@@ -47,13 +47,40 @@ unset($row);
 $summary = $semesterId ? attendance_summary($conn, $semesterId, 'course', $uid) : [];
 $eligibleIds = array_map(fn($s) => (int)$s['id'], absence_eligible_sessions($conn, $uid));
 
+// CSV download of the student's own record for the chosen semester.
+if (($_GET['export'] ?? '') === 'csv') {
+    header('Content-Type: text/csv; charset=utf-8');
+    header('Content-Disposition: attachment; filename="my_attendance_' . date('Ymd') . '.csv"');
+    $out = fopen('php://output', 'w');
+    fputcsv($out, ['Date', 'Start', 'End', 'Course Code', 'Course', 'Type', 'Venue', 'Checked In At', 'Status']);
+    foreach ($rows as $r) {
+        fputcsv($out, [$r['session_date'], substr($r['start_time'], 0, 5), substr($r['end_time'], 0, 5), $r['code'], $r['course_name'], $r['class_type'], $r['venue'], $r['checked_in_at'] ? date('H:i', strtotime($r['checked_in_at'])) : '', $r['status']]);
+    }
+    fclose($out);
+    exit;
+}
+$risks = attendance_risks($summary);
+
 $pageTitle = 'My Attendance';
 require 'partials/header.php';
 ?>
 <div class="page-header">
+<div class="page-header-top">
+<div>
 <h1>My Attendance</h1>
-<p>Every class so far for the courses you are enrolled in, by semester.</p>
+<p>Every class so far for the courses you are enrolled in, by semester. You need at least <?= ATTENDANCE_MIN_RATE ?>% in each course.</p>
 </div>
+<?php if (!empty($rows)): ?>
+<a class="btn btn-secondary" href="my_attendance.php?<?= htmlspecialchars(http_build_query(['semester_id' => $semesterId, 'export' => 'csv'])) ?>">&#11015; Download CSV</a>
+<?php endif; ?>
+</div>
+</div>
+<?php foreach ($risks['below'] as $c): ?>
+<p class="alert alert-error">&#9888; <strong><?= htmlspecialchars($c['code']) ?></strong> is at <?= $c['rate'] ?>%, below the <?= ATTENDANCE_MIN_RATE ?>% rule. You may be barred from the final exam. Talk to your lecturer, and submit a reason for any absence you can explain.</p>
+<?php endforeach; ?>
+<?php foreach ($risks['near'] as $c): ?>
+<p class="alert alert-warning">&#9888; <strong><?= htmlspecialchars($c['code']) ?></strong> is at <?= $c['rate'] ?>%. One or two more absences could take you below <?= ATTENDANCE_MIN_RATE ?>%.</p>
+<?php endforeach; ?>
 
 <?php if ($semester): ?>
 <form method="get" class="filter-bar">
@@ -74,9 +101,9 @@ require 'partials/header.php';
 <div class="card">
 <h3><?= htmlspecialchars($c['code']) ?></h3>
 <p class="stat-value"><span class="badge <?= rate_badge_class($c['rate']) ?>" style="font-size:1.3rem"><?= $c['rate'] ?>%</span></p>
+<?= rate_bar($c['rate'], $c['code']) ?>
 <p class="stat-label"><?= htmlspecialchars($c['course_name']) ?><br>
 <?= $c['present'] ?> present &middot; <?= $c['late'] ?> late &middot; <?= $c['excused'] ?> excused &middot; <?= $c['absent'] ?> absent of <?= $c['held'] ?> class(es)</p>
-<?php if ($c['rate'] < ATTENDANCE_MIN_RATE): ?><p class="alert alert-error">Below <?= ATTENDANCE_MIN_RATE ?>% &mdash; you may be barred from the final exam.</p><?php endif; ?>
 </div>
 <?php endforeach; ?>
 </div>

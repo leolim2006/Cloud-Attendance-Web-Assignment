@@ -77,7 +77,8 @@ $dbname = getenv('DB_NAME') ?: 'attendance_db';
 // 200 status - making the http_response_code(500) call too late to matter.
 // Suppressing it here keeps the failure check as the single source of truth
 // for what gets reported.
-$conn = @new mysqli($host, $user, $pass, $dbname);
+$port   = (int)(getenv('DB_PORT') ?: 3306);
+$conn = @new mysqli($host, $user, $pass, $dbname, $port);
 if ($conn->connect_error) {
     // Signal unhealthy to an ALB health check (or anything else probing this
     // page) instead of silently returning 200 OK with an error message body -

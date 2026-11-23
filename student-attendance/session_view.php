@@ -64,7 +64,18 @@ require 'partials/header.php';
 <p><span class="badge badge-success">Open</span>
 <?= strtotime($session['open_until']) > session_end_timestamp($session) ? 'Reopened' : 'Open' ?> until
 <strong><?= htmlspecialchars(date('g:i a', strtotime($session['open_until']))) ?></strong>, then closes automatically. Show this code to the class:</p>
+<?php
+    $scheme = (($_SERVER['HTTP_X_FORWARDED_PROTO'] ?? '') === 'https' || !empty($_SERVER['HTTPS'])) ? 'https' : 'http';
+    $checkinUrl = $scheme . '://' . ($_SERVER['HTTP_HOST'] ?? 'localhost') . rtrim(dirname($_SERVER['SCRIPT_NAME']), '/') . '/checkin.php?code=' . rawurlencode($session['check_in_code']);
+?>
+<div class="qr-panel" id="qr-panel">
+<div class="qr-box" id="qr-box" data-url="<?= htmlspecialchars($checkinUrl) ?>" role="img" aria-label="QR code for check-in"></div>
+<div>
 <div class="code-display"><?= htmlspecialchars($session['check_in_code']) ?></div>
+<p class="stat-label">Students scan the QR code with their phone camera, or type the code on the Check In page.</p>
+<button type="button" class="btn btn-secondary btn-small" id="qr-fullscreen">&#9974; Show on projector</button>
+</div>
+</div>
 <form action="session_toggle.php" method="post">
 <input type="hidden" name="id" value="<?= (int)$session['id'] ?>">
 <button type="submit" class="btn btn-danger">Close Check-In</button>
@@ -188,4 +199,24 @@ e.g. for a student who had trouble checking in.</p>
 })();
 </script>
 <p><a class="btn btn-secondary btn-small" href="sessions.php">Back to my classes</a></p>
+<script src="assets/js/qrcode.js"></script>
+<script>
+(function () {
+    var box = document.getElementById('qr-box');
+    if (!box || typeof qrcode !== 'function') return;
+    var qr = qrcode(0, 'M');
+    qr.addData(box.getAttribute('data-url'));
+    qr.make();
+    box.innerHTML = qr.createSvgTag({ cellSize: 6, margin: 2, scalable: true });
+    var panel = document.getElementById('qr-panel');
+    var btn = document.getElementById('qr-fullscreen');
+    btn.addEventListener('click', function () {
+        panel.classList.toggle('qr-projector');
+        btn.innerHTML = panel.classList.contains('qr-projector') ? '&#10005; Close' : '&#9974; Show on projector';
+    });
+    document.addEventListener('keydown', function (e) {
+        if (e.key === 'Escape' && panel.classList.contains('qr-projector')) btn.click();
+    });
+})();
+</script>
 <?php require 'partials/footer.php'; ?>

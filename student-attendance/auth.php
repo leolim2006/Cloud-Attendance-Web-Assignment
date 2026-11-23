@@ -75,6 +75,11 @@ function current_user_is_admin() {
 
 function require_login() {
     if (!current_user_id()) {
+        // Remember where they were going (e.g. a scanned QR check-in link) so
+        // login.php can send them straight back there afterwards.
+        if (($_SERVER['REQUEST_METHOD'] ?? 'GET') === 'GET') {
+            $_SESSION['after_login'] = $_SERVER['REQUEST_URI'] ?? '';
+        }
         // Admin pages live one folder down, so send them to ../login.php -
         // a bare 'login.php' from admin/ would 404.
         $inAdmin = basename(dirname($_SERVER['SCRIPT_FILENAME'] ?? '')) === 'admin';

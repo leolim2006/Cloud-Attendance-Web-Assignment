@@ -18,7 +18,11 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
         $_SESSION['user_name'] = $user['name'];
         $_SESSION['is_admin'] = (bool)$user['is_admin'];
         $_SESSION['role'] = $user['role'];
-        header('Location: ' . ($user['is_admin'] ? 'admin/sessions.php' : 'index.php'));
+        $next = $_SESSION['after_login'] ?? '';
+        unset($_SESSION['after_login']);
+        // Only follow a same-site path to a check-in link, never an outside URL.
+        $safeNext = preg_match('#^/[A-Za-z0-9_./-]*checkin\.php\?code=[A-Z0-9]{6}$#', $next) ? $next : '';
+        header('Location: ' . ($user['is_admin'] ? 'admin/sessions.php' : ($safeNext ?: 'index.php')));
         exit;
     } else {
         $error = 'Invalid email or password.';

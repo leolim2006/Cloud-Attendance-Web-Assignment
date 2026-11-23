@@ -37,6 +37,9 @@ $page = max(1, (int)($_GET['page'] ?? 1));
 $rows = $course ? attendance_summary($conn, $semesterId, 'student', $courseId) : [];
 $lowCount = count(array_filter($rows, fn($r) => $r['rate'] < ATTENDANCE_MIN_RATE));
 $avgRate = $rows ? round(array_sum(array_column($rows, 'rate')) / count($rows), 1) : 0;
+$bands = rate_distribution($rows);
+$bandMax = max(1, max($bands));
+$trend = $course ? session_trend($conn, $courseId, $semester, count($rows)) : [];
 
 // Search (name / ID / email) and low-attendance filter.
 $rows = array_values(array_filter($rows, function ($r) use ($q, $onlyLow) {
@@ -120,7 +123,38 @@ require 'partials/header.php';
 <?php else: ?>
 <div class="card-grid">
 <div class="card"><h3>Average Attendance</h3><p class="stat-value"><?= $avgRate ?>%</p><p class="stat-label">across all enrolled students</p></div>
-<div class="card"><h3>Below <?= ATTENDANCE_MIN_RATE ?>%</h3><p class="stat-value"><?= $lowCount ?></p><p class="stat-label">students need a warning</p></div>
+<div class="card"><h3>Below <?= ATTENDANCE_MIN_RATE ?>%</h3><p class="stat-value"><?= $lowCount ?></p><p class="stat-label">students need a warning</p>
+<?php if ($lowCount): ?><a class="btn btn-small btn-danger" href="<?= htmlspecialchars(report_url(['low' => 1, 'page' => null])) ?>">Show them</a><?php endif; ?></div>
+<div class="card"><h3>Classes Held</h3><p class="stat-value"><?= count($trend) ?></p><p class="stat-label">so far this semester (latest 16 shown below)</p></div>
+</div>
+
+<div class="chart-grid">
+<div class="card chart-card">
+<h3>Students by attendance band</h3>
+<div class="hbar-chart">
+<?php foreach ($bands as $label => $n): ?>
+<div class="hbar-row"><span class="hbar-label"><?= $label ?></span>
+<div class="hbar-track"><div class="hbar-fill <?= strpos($label, '8') === 0 || strpos($label, '9') === 0 ? 'bar-success' : 'bar-danger' ?>" style="width:<?= round($n * 100 / $bandMax) ?>%"></div></div>
+<span class="hbar-value"><?= $n ?></span></div>
+<?php endforeach; ?>
+</div>
+</div>
+<div class="card chart-card">
+<h3>Attendance per class</h3>
+<?php if (empty($trend)): ?>
+<p class="stat-label">No classes held yet.</p>
+<?php else: ?>
+<div class="vbar-chart">
+<div class="vbar-min" style="bottom:<?= ATTENDANCE_MIN_RATE ?>%"><span><?= ATTENDANCE_MIN_RATE ?>%</span></div>
+<?php foreach ($trend as $t): ?>
+<div class="vbar" title="<?= htmlspecialchars(date('d M', strtotime($t['session_date'])) . ' ' . $t['class_type'] . ': ' . $t['rate'] . '%') ?>">
+<div class="vbar-fill <?= $t['rate'] < ATTENDANCE_MIN_RATE ? 'bar-danger' : 'bar-success' ?>" style="height:<?= max(2, $t['rate']) ?>%"></div>
+<span class="vbar-label"><?= htmlspecialchars(date('d/m', strtotime($t['session_date']))) ?></span>
+</div>
+<?php endforeach; ?>
+</div>
+<?php endif; ?>
+</div>
 </div>
 
 <?php if (empty($pageRows)): ?>
@@ -137,11 +171,11 @@ require 'partials/header.php';
 <?php endforeach; ?>
 </tr>
 <?php foreach ($pageRows as $r): ?>
-<tr>
+<tr<?= $r['rate'] < ATTENDANCE_MIN_RATE ? ' class="row-risk"' : '' ?>>
 <td><?= htmlspecialchars($r['id_number'] ?? '-') ?></td>
 <td><strong><?= htmlspecialchars($r['name']) ?></strong><br><span class="form-hint"><?= htmlspecialchars($r['email']) ?></span></td>
 <td><?= $r['held'] ?></td><td><?= $r['present'] ?></td><td><?= $r['late'] ?></td><td><?= $r['excused'] ?></td><td><?= $r['absent'] ?></td>
-<td><span class="badge <?= rate_badge_class($r['rate']) ?>"><?= $r['rate'] ?>%</span><?= $r['rate'] < ATTENDANCE_MIN_RATE ? ' <span class="form-hint">&#9888; warning</span>' : '' ?></td>
+<td class="rate-cell"><?= rate_bar($r['rate'], $r['name']) ?><span class="badge <?= rate_badge_class($r['rate']) ?>"><?= $r['rate'] ?>%</span><?= $r['rate'] < ATTENDANCE_MIN_RATE ? ' <span class="form-hint">&#9888; warning</span>' : '' ?></td>
 </tr>
 <?php endforeach; ?>
 </table>

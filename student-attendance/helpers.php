@@ -617,6 +617,67 @@ function attendance_summary($conn, $semesterId, $groupBy, $id) {
     return $rows;
 }
 
+// --- Charts (pure HTML/CSS, no JavaScript library) ---------------------------
+
+// Horizontal bar for one attendance %, with a marker at the 80% rule.
+function rate_bar($rate, $label = '') {
+    $rate = max(0, min(100, (float)$rate));
+    $cls = $rate < ATTENDANCE_MIN_RATE ? 'bar-danger' : ($rate < 90 ? 'bar-warning' : 'bar-success');
+    return '<div class="rate-bar" title="' . htmlspecialchars($label . ' ' . $rate . '%') . '">'
+        . '<div class="rate-bar-fill ' . $cls . '" style="width:' . $rate . '%"></div>'
+        . '<div class="rate-bar-min" style="left:' . ATTENDANCE_MIN_RATE . '%"></div></div>';
+}
+
+// Counts of students per attendance band, for the lecturer report chart.
+function rate_distribution($rows) {
+    $bands = ['Below 60%' => 0, '60-69%' => 0, '70-79%' => 0, '80-89%' => 0, '90-100%' => 0];
+    foreach ($rows as $r) {
+        $x = (float)$r['rate'];
+        if ($x < 60) $bands['Below 60%']++;
+        elseif ($x < 70) $bands['60-69%']++;
+        elseif ($x < 80) $bands['70-79%']++;
+        elseif ($x < 90) $bands['80-89%']++;
+        else $bands['90-100%']++;
+    }
+    return $bands;
+}
+
+// Attendance % for each class held so far in one course and semester.
+function session_trend($conn, $courseId, $semester, $enrolled) {
+    if (!$semester || $enrolled < 1) return [];
+    $start = $semester['start_date'];
+    $end = semester_end_date($semester);
+    $stmt = $conn->prepare('
+        SELECT s.session_date, s.start_time, s.class_type, COUNT(a.id) AS attended
+        FROM class_sessions s
+        LEFT JOIN attendance a ON a.session_id = s.id
+        WHERE s.course_id = ? AND s.session_date BETWEEN ? AND ?
+          AND TIMESTAMP(s.session_date, s.end_time) <= NOW()
+        GROUP BY s.id, s.session_date, s.start_time, s.class_type
+        ORDER BY s.session_date, s.start_time
+    ');
+    $stmt->bind_param('iss', $courseId, $start, $end);
+    $stmt->execute();
+    $rows = $stmt->get_result()->fetch_all(MYSQLI_ASSOC);
+    $stmt->close();
+    foreach ($rows as &$r) {
+        $r['rate'] = min(100, round((int)$r['attended'] * 100 / $enrolled, 1));
+    }
+    unset($r);
+    return array_slice($rows, -16);
+}
+
+// Courses where the student is below the 80% rule, or close to it (< 85%).
+function attendance_risks($summary) {
+    $risks = ['below' => [], 'near' => []];
+    foreach ($summary as $c) {
+        if ((int)$c['held'] === 0) continue;
+        if ($c['rate'] < ATTENDANCE_MIN_RATE) $risks['below'][] = $c;
+        elseif ($c['rate'] < ATTENDANCE_MIN_RATE + 5) $risks['near'][] = $c;
+    }
+    return $risks;
+}
+
 function rate_badge_class($rate) {
     if ($rate < ATTENDANCE_MIN_RATE) return 'badge-danger';
     if ($rate < 90) return 'badge-warning';
