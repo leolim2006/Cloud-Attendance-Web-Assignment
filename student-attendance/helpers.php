@@ -365,6 +365,30 @@ function generate_check_in_code() {
     return str_pad((string)random_int(0, 999999), 6, '0', STR_PAD_LEFT);
 }
 
+// Old data may hold a code with letters (e.g. DEMO42). Swap it for a fresh
+// 6-digit number so every check-in code is digits only. Returns the session
+// row with the new code.
+function ensure_numeric_check_in_code($conn, $session) {
+    $code = (string)($session['check_in_code'] ?? '');
+    if ($code === '' || is_check_in_code($code)) {
+        return $session;
+    }
+    do {
+        $new = generate_check_in_code();
+        $stmt = $conn->prepare('SELECT 1 FROM class_sessions WHERE check_in_code = ? AND id <> ?');
+        $stmt->bind_param('si', $new, $session['id']);
+        $stmt->execute();
+        $taken = (bool)$stmt->get_result()->fetch_assoc();
+        $stmt->close();
+    } while ($taken);
+    $stmt = $conn->prepare('UPDATE class_sessions SET check_in_code = ? WHERE id = ?');
+    $stmt->bind_param('si', $new, $session['id']);
+    $stmt->execute();
+    $stmt->close();
+    $session['check_in_code'] = $new;
+    return $session;
+}
+
 // True when $code is exactly six digits.
 function is_check_in_code($code) {
     return (bool)preg_match('/^[0-9]{6}$/', $code);

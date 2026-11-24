@@ -11,7 +11,7 @@
 <a href="index.php">Home</a>
 <a href="courses.php">Courses</a>
 <a href="schedule.php">Schedule</a>
-<a href="checkin.php">Check In</a>
+<?php if (!current_user_is_lecturer()): ?><a href="checkin.php">Check In</a><?php endif; ?>
 <a href="feedback.php">Feedback</a>
 </div>
 <div class="footer-links">
