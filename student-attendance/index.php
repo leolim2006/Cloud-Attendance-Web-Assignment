@@ -193,7 +193,7 @@ require 'partials/header.php';
 <div class="form-card" style="max-width:560px; margin:0 0 24px;">
 <form method="post" action="checkin.php">
 <label>Check-In Code <span class="required-mark">*</span>
-<input type="text" name="code" inputmode="numeric" pattern="[0-9]{6}" minlength="6" maxlength="6" title="6-digit code" placeholder="e.g. 123456" autocomplete="off" class="code-input" required>
+<input type="text" name="code" inputmode="numeric" pattern="[0-9]{6}" minlength="6" maxlength="6" title="6-digit code" placeholder="e.g. 123456" autocomplete="off" oninput="this.value=this.value.replace(/[^0-9]/g,'')" class="code-input" required>
 </label>
 <button type="submit">Check In</button>
 </form>

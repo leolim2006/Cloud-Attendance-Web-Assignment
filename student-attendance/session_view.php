@@ -9,6 +9,7 @@ $session = lecturer_session($conn, current_user_id(), $id);
 if (!$session) {
     die('Class not found or you do not teach this course.');
 }
+$session = ensure_numeric_check_in_code($conn, $session);
 
 $flashError = $_SESSION['flash_error'] ?? null;
 $flashSuccess = $_SESSION['flash_success'] ?? null;
