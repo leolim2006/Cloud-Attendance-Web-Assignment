@@ -22,7 +22,7 @@ unset($_SESSION['flash_error'], $_SESSION['flash_success']);
 
 $like = '%' . $q . '%';
 $stmt = $conn->prepare("
-    SELECT r.*, s.session_date, s.start_time, s.end_time, s.class_type, c.code, c.name AS course_name,
+    SELECT r.id, r.session_id, r.user_id, r.reason_type, r.details, r.status, r.lecturer_note, r.reviewed_by, r.reviewed_at, r.created_at, r.updated_at, r.mc_filename, r.mc_size, s.session_date, s.start_time, s.end_time, s.class_type, c.code, c.name AS course_name,
            rv.name AS reviewer_name
     FROM absence_requests r
     JOIN class_sessions s ON s.id = r.session_id
@@ -80,13 +80,14 @@ Once your lecturer approves it, the class shows as <strong>Excused</strong> and 
 </div>
 <?php else: ?>
 <table>
-<tr><th>Class</th><th>Reason</th><th>Details</th><th>Submitted</th><th>Status</th><th>Lecturer's Note</th><th>Actions</th></tr>
+<tr><th>Class</th><th>Reason</th><th>Details</th><th>MC</th><th>Submitted</th><th>Status</th><th>Lecturer's Note</th><th>Actions</th></tr>
 <?php foreach ($requests as $r): ?>
 <tr>
 <td><strong><?= htmlspecialchars($r['code']) ?></strong> <?= htmlspecialchars($r['class_type']) ?><br>
 <span class="form-hint"><?= htmlspecialchars(date('D, d M Y', strtotime($r['session_date']))) ?>, <?= htmlspecialchars(format_time_range($r['start_time'], $r['end_time'])) ?></span></td>
 <td><?= htmlspecialchars($r['reason_type']) ?></td>
 <td><?= nl2br(htmlspecialchars($r['details'])) ?></td>
+<td><?php if (!empty($r['mc_size'])): ?><a class="btn btn-secondary btn-small" href="absence_file.php?id=<?= (int)$r['id'] ?>" target="_blank" rel="noopener">View PDF</a><?php else: ?><span class="form-hint">None</span><?php endif; ?></td>
 <td><?= htmlspecialchars(date('d M Y, g:i a', strtotime($r['created_at']))) ?></td>
 <td><span class="badge <?= absence_badge_class($r['status']) ?>"><?= htmlspecialchars($r['status']) ?></span></td>
 <td><?= $r['lecturer_note'] !== null ? htmlspecialchars($r['lecturer_note']) . '<br><span class="form-hint">' . htmlspecialchars($r['reviewer_name'] ?? '') . '</span>' : '&mdash;' ?></td>

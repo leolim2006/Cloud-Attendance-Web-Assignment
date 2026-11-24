@@ -1,4 +1,92 @@
 <?php
+// ---------------------------------------------------------------------------
+// Student / staff IDs. The full ID looks like 24PMD05339: 2 digits (intake
+// year), 3 capital letters (programme or department), 5 digits. People log in
+// with the digits only (24 + 05339 = 2405339), so the login is quick to type
+// on a phone's number pad. users.login_id stores those 7 digits (UNIQUE).
+// ---------------------------------------------------------------------------
+const USER_ID_PATTERN = '^[0-9]{2}[A-Z]{3}[0-9]{5}$';
+
+function is_valid_user_id($id) {
+    return (bool)preg_match('/' . USER_ID_PATTERN . '/', $id);
+}
+
+// 24PMD05339 -> 2405339
+function login_id_from_user_id($id) {
+    return substr($id, 0, 2) . substr($id, 5, 5);
+}
+
+// What the person typed on the login page -> the 7-digit login ID, or null.
+// Accepts "2405339", "24PMD05339" or "24pmd05339" (spaces are ignored).
+function normalise_login_input($typed) {
+    $typed = strtoupper(preg_replace('/\s+/', '', $typed));
+    if (preg_match('/^[0-9]{7}$/', $typed)) {
+        return $typed;
+    }
+    return is_valid_user_id($typed) ? login_id_from_user_id($typed) : null;
+}
+
+const AVATAR_MAX_BYTES = 1048576; // 1 MB
+
+// Checks an uploaded profile picture ($_FILES entry). Returns [error, mime, bytes].
+// The file's real content is checked (not its name or the browser's claim).
+function read_avatar_upload($file) {
+    if (($file['error'] ?? UPLOAD_ERR_NO_FILE) === UPLOAD_ERR_NO_FILE) {
+        return ['Please choose a picture.', null, null];
+    }
+    if ($file['error'] === UPLOAD_ERR_INI_SIZE || $file['error'] === UPLOAD_ERR_FORM_SIZE || $file['size'] > AVATAR_MAX_BYTES) {
+        return ['Picture must be 1 MB or smaller.', null, null];
+    }
+    if ($file['error'] !== UPLOAD_ERR_OK || !is_uploaded_file($file['tmp_name'])) {
+        return ['Upload failed. Please try again.', null, null];
+    }
+    $info = @getimagesize($file['tmp_name']);
+    $allowed = [IMAGETYPE_JPEG => 'image/jpeg', IMAGETYPE_PNG => 'image/png', IMAGETYPE_WEBP => 'image/webp'];
+    if (!$info || !isset($allowed[$info[2]])) {
+        return ['Picture must be a JPG, PNG or WebP image.', null, null];
+    }
+    return ['', $allowed[$info[2]], file_get_contents($file['tmp_name'])];
+}
+
+const MC_MAX_BYTES = 2097152; // 2 MB
+
+// Checks an uploaded MC / supporting letter. PDF only: the file must start
+// with %PDF and PHP's fileinfo must agree. Returns [error, bytes, filename].
+function read_mc_upload($file, $required) {
+    if (($file['error'] ?? UPLOAD_ERR_NO_FILE) === UPLOAD_ERR_NO_FILE) {
+        return [$required ? 'Please attach your MC or supporting letter as a PDF.' : '', null, null];
+    }
+    if ($file['error'] === UPLOAD_ERR_INI_SIZE || $file['error'] === UPLOAD_ERR_FORM_SIZE || $file['size'] > MC_MAX_BYTES) {
+        return ['The PDF must be 2 MB or smaller.', null, null];
+    }
+    if ($file['error'] !== UPLOAD_ERR_OK || !is_uploaded_file($file['tmp_name'])) {
+        return ['Upload failed. Please try again.', null, null];
+    }
+    $bytes = file_get_contents($file['tmp_name']);
+    // fileinfo is normally on; if a server lacks it, the %PDF check still runs.
+    $mime = class_exists('finfo') ? (new finfo(FILEINFO_MIME_TYPE))->file($file['tmp_name']) : 'application/pdf';
+    if (strncmp($bytes, '%PDF', 4) !== 0 || $mime !== 'application/pdf') {
+        return ['Only PDF files are accepted. Scan or save your MC as a PDF.', null, null];
+    }
+    $name = preg_replace('/[^A-Za-z0-9._ -]/', '_', basename($file['name']));
+    if (!preg_match('/\.pdf$/i', $name)) {
+        $name .= '.pdf';
+    }
+    return ['', $bytes, mb_substr($name, 0, 200)];
+}
+
+// Small round profile picture, or the person's initial when they have none.
+// $user needs id, name, avatar_version (0 = no picture).
+function avatar_html($user, $size = 32, $base = '') {
+    $size = (int)$size;
+    $name = $user['name'] ?? '?';
+    if (!empty($user['avatar_version'])) {
+        $src = $base . 'avatar.php?id=' . (int)$user['id'] . '&v=' . (int)$user['avatar_version'];
+        return '<img class="avatar" src="' . htmlspecialchars($src) . '" alt="" width="' . $size . '" height="' . $size . '" loading="lazy">';
+    }
+    $initial = mb_strtoupper(mb_substr($name, 0, 1));
+    return '<span class="avatar avatar-initial" style="width:' . $size . 'px;height:' . $size . 'px;font-size:' . round($size * 0.45) . 'px">' . htmlspecialchars($initial) . '</span>';
+}
 // TAR UMT's faculties and centres, used to populate the Faculty dropdown on
 // registration and the account page instead of a free-text field.
 function tarumt_faculties() {
@@ -606,10 +694,10 @@ const ATTENDANCE_MIN_RATE = 80;
 //   $groupBy = 'course'  -> one row per course $userId is enrolled in
 function attendance_summary($conn, $semesterId, $groupBy, $id) {
     $select = $groupBy === 'student'
-        ? 'u.id AS user_id, u.name, u.id_number, u.email'
+        ? 'u.id AS user_id, u.name, u.id_number, u.email, u.avatar_version'
         : 'c.id AS course_id, c.code, c.name AS course_name';
     $where  = $groupBy === 'student' ? 'e.course_id = ?' : 'e.user_id = ?';
-    $group  = $groupBy === 'student' ? 'u.id, u.name, u.id_number, u.email' : 'c.id, c.code, c.name';
+    $group  = $groupBy === 'student' ? 'u.id, u.name, u.id_number, u.email, u.avatar_version' : 'c.id, c.code, c.name';
 
     $stmt = $conn->prepare("
         SELECT $select,

@@ -11,7 +11,7 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
     $account_type = $_POST['account_type'] ?? 'student';
     $name         = trim($_POST['name'] ?? '');
     $email        = trim($_POST['email'] ?? '');
-    $id_number    = trim($_POST['id_number'] ?? '');
+    $id_number    = strtoupper(preg_replace('/\s+/', '', $_POST['id_number'] ?? ''));
     $faculty      = trim($_POST['faculty'] ?? '');
     $password     = $_POST['password'] ?? '';
     $confirm      = $_POST['confirm_password'] ?? '';
@@ -21,23 +21,28 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
 
     if (!isset($accountTypes[$account_type])) {
         $error = 'Please choose a valid account type.';
-    } elseif ($name === '' || $email === '' || $password === '') {
-        $error = 'Name, email and password are required.';
+    } elseif ($name === '' || $email === '' || $password === '' || $id_number === '') {
+        $error = 'Name, Student/Staff ID, email and password are required.';
+    } elseif (!is_valid_user_id($id_number)) {
+        $error = 'Student/Staff ID must look like 24PMD05339: 2 digits, 3 capital letters, 5 digits.';
     } elseif (!filter_var($email, FILTER_VALIDATE_EMAIL) || strlen($email) > 150) {
         $error = 'Please enter a valid email address.';
-    } elseif (mb_strlen($name) > 100 || mb_strlen($id_number) > 20) {
-        $error = 'Name must be at most 100 characters and Student/Staff ID at most 20.';
+    } elseif (mb_strlen($name) > 100) {
+        $error = 'Name must be at most 100 characters.';
     } elseif ($needsProfile && !in_array($faculty, tarumt_faculties(), true)) {
         $error = 'Please choose a faculty from the list.';
-    } elseif ($needsProfile && ($id_number === '' || $faculty === '')) {
-        $error = 'Student/Staff ID and faculty are required for student and lecturer accounts.';
+    } elseif ($needsProfile && $faculty === '') {
+        $error = 'Faculty is required for student and lecturer accounts.';
     } elseif ($password !== $confirm) {
         $error = 'Passwords do not match.';
     } elseif (strlen($password) < 6) {
         $error = 'Password must be at least 6 characters.';
     } else {
-        $stmt = $conn->prepare("SELECT email FROM users WHERE email = ? OR (id_number = ? AND id_number <> '')");
-        $stmt->bind_param('ss', $email, $id_number);
+        // The login ID (digits only) must be unique too: 24PMD05339 and
+        // 24ABC05339 would both log in as 2405339.
+        $login_id = login_id_from_user_id($id_number);
+        $stmt = $conn->prepare('SELECT email FROM users WHERE email = ? OR id_number = ? OR login_id = ?');
+        $stmt->bind_param('sss', $email, $id_number, $login_id);
         $stmt->execute();
         $exists = $stmt->get_result()->fetch_assoc();
         $stmt->close();
@@ -45,17 +50,16 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
         if ($exists && $exists['email'] === $email) {
             $error = 'An account with this email already exists.';
         } elseif ($exists) {
-            $error = 'An account with this Student/Staff ID already exists.';
+            $error = 'An account with this Student/Staff ID (or the same login digits ' . $login_id . ') already exists.';
         } else {
             $password_hash = password_hash($password, PASSWORD_DEFAULT);
             $is_admin = $account_type === 'admin' ? 1 : 0;
             $role = $account_type === 'lecturer' ? 'lecturer' : 'student';
-            $id_number = $id_number === '' ? null : $id_number;
             $faculty = $faculty === '' ? null : $faculty;
 
             $conn->begin_transaction();
-            $stmt = $conn->prepare('INSERT INTO users (name, email, password_hash, id_number, faculty, is_admin, role) VALUES (?, ?, ?, ?, ?, ?, ?)');
-            $stmt->bind_param('sssssis', $name, $email, $password_hash, $id_number, $faculty, $is_admin, $role);
+            $stmt = $conn->prepare('INSERT INTO users (name, email, password_hash, id_number, login_id, faculty, is_admin, role) VALUES (?, ?, ?, ?, ?, ?, ?, ?)');
+            $stmt->bind_param('ssssssis', $name, $email, $password_hash, $id_number, $login_id, $faculty, $is_admin, $role);
             $ok = $stmt->execute();
             $newId = $stmt->insert_id;
             $stmt->close();
@@ -77,7 +81,7 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
             }
             $conn->commit();
 
-            $_SESSION['flash_success'] = $accountTypes[$account_type] . ' account created for ' . $name . '.';
+            $_SESSION['flash_success'] = $accountTypes[$account_type] . ' account created for ' . $name . '. They log in with ' . $login_id . '.';
             header('Location: users.php');
             exit;
         }
@@ -96,7 +100,7 @@ require 'partials/header.php';
 <div class="form-card">
 <h1>Add User</h1>
 <p>Students, lecturers and admins are all created here &mdash; there is no public registration.
-Give the new user their email and password so they can log in, and ask them to change the
+Give the new user their login ID (the digits of their Student/Staff ID) and password so they can log in, and ask them to change the
 password from My Account.</p>
 <?php if ($error): ?><p class="alert alert-error"><?= htmlspecialchars($error) ?></p><?php endif; ?>
 <form method="post">
@@ -109,8 +113,11 @@ password from My Account.</p>
 </label>
 <label>Full Name <span class="required-mark">*</span> <input type="text" name="name" value="<?= htmlspecialchars($_POST['name'] ?? '') ?>" required></label>
 <label>Email <span class="required-mark">*</span> <input type="email" name="email" value="<?= htmlspecialchars($_POST['email'] ?? '') ?>" required></label>
+<label>Student / Staff ID <span class="required-mark">*</span>
+<input type="text" name="id_number" value="<?= htmlspecialchars($_POST['id_number'] ?? '') ?>" pattern="[0-9]{2}[A-Za-z]{3}[0-9]{5}" maxlength="10" placeholder="e.g. 24PMD05339" style="text-transform:uppercase" required>
+<span class="form-hint">Format 24PMD05339. They log in with the digits only (2405339).</span>
+</label>
 <div id="profile-fields">
-<label>Student / Staff ID <span class="required-mark">*</span> <input type="text" name="id_number" value="<?= htmlspecialchars($_POST['id_number'] ?? '') ?>"></label>
 <label>Faculty <span class="required-mark">*</span>
 <select name="faculty">
 <option value="">-- Select Faculty / Centre --</option>

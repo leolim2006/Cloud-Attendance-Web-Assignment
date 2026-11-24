@@ -14,7 +14,7 @@ Group: Leo Lim (leader), Lee Wei Jian, Poh Cuang Xu.
 1. Install XAMPP and start Apache and MySQL.
 2. Copy `student-attendance` into `C:\xampp\htdocs\`.
 3. In phpMyAdmin, import `student-attendance/schema.sql`.
-4. Open http://localhost/student-attendance/login.php (admin@example.com / admin123).
+4. Open http://localhost/student-attendance/login.php and log in with `2600001` / `admin123` (all logins are in student-attendance/README.md).
 
 ## Put a new version on AWS
 
