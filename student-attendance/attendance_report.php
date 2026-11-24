@@ -176,7 +176,7 @@ require 'partials/header.php';
 <?php foreach ($pageRows as $r): ?>
 <tr<?= $r['rate'] < ATTENDANCE_MIN_RATE ? ' class="row-risk"' : '' ?>>
 <td><?= htmlspecialchars($r['id_number'] ?? '-') ?></td>
-<td><strong><?= htmlspecialchars($r['name']) ?></strong><br><span class="form-hint"><?= htmlspecialchars($r['email']) ?></span></td>
+<td><div class="name-cell"><?= avatar_html(['id' => $r['user_id'], 'name' => $r['name'], 'avatar_version' => $r['avatar_version'] ?? 0], 32) ?> <span><strong><?= htmlspecialchars($r['name']) ?></strong><br><span class="form-hint"><?= htmlspecialchars($r['email']) ?></span></span></div></td>
 <td><?= $r['held'] ?></td><td><?= $r['present'] ?></td><td><?= $r['late'] ?></td><td><?= $r['excused'] ?></td><td><?= $r['absent'] ?></td>
 <td class="rate-cell"><?= rate_bar($r['rate'], $r['name']) ?><span class="badge <?= rate_badge_class($r['rate']) ?>"><?= $r['rate'] ?>%</span><?= $r['rate'] < ATTENDANCE_MIN_RATE ? ' <span class="form-hint">&#9888; warning</span>' : '' ?></td>
 </tr>

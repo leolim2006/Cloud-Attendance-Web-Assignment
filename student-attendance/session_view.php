@@ -100,7 +100,7 @@ e.g. for a student who had trouble checking in.</p>
 <h2>Attendance</h2>
 <p class="form-hint" id="manage-hint">You can change anyone's attendance after the class starts, including check-ins the student made themselves. Choose a status and press Save.</p>
 <div id="flash" role="status"></div>
-<table id="roster">
+<table id="roster" data-no-tools>
 <thead><tr><th>Student ID</th><th>Name</th><th>Email</th><th>Status</th><th>Time</th><th>Absence Request</th><th class="manage-col">Manage</th></tr></thead>
 <tbody></tbody>
 </table>
@@ -227,7 +227,23 @@ e.g. for a student who had trouble checking in.</p>
         data.students.forEach(function (s) {
             var tr = document.createElement('tr');
             tr.appendChild(cell(s.id_number || '-'));
-            tr.appendChild(cell(s.name));
+            var nameTd = document.createElement('td');
+            var nameBox = document.createElement('div');
+            nameBox.className = 'name-cell';
+            nameTd.appendChild(nameBox);
+            if (s.avatar) {
+                var img = document.createElement('img');
+                img.className = 'avatar'; img.src = s.avatar; img.width = 28; img.height = 28; img.alt = '';
+                nameBox.appendChild(img);
+            } else {
+                var ini = document.createElement('span');
+                ini.className = 'avatar avatar-initial';
+                ini.style.cssText = 'width:28px;height:28px;font-size:13px';
+                ini.textContent = (s.name || '?').charAt(0).toUpperCase();
+                nameBox.appendChild(ini);
+            }
+            nameBox.appendChild(document.createTextNode(s.name));
+            tr.appendChild(nameTd);
             tr.appendChild(cell(s.email));
             var st = document.createElement('td');
             st.appendChild(s.status ? badge(s.status, badgeClass[s.status] || 'badge-neutral') : badge('Not checked in', 'badge-neutral'));

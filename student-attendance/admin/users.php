@@ -9,7 +9,7 @@ $flashSuccess = $_SESSION['flash_success'] ?? null;
 unset($_SESSION['flash_error'], $_SESSION['flash_success']);
 
 $myId = current_user_id();
-$users = $conn->query('SELECT id, name, email, id_number, is_admin, role, created_at FROM users ORDER BY name')->fetch_all(MYSQLI_ASSOC);
+$users = $conn->query('SELECT id, name, email, id_number, login_id, avatar_version, is_admin, role, created_at FROM users ORDER BY name')->fetch_all(MYSQLI_ASSOC);
 
 $pageTitle = 'Manage Users';
 require 'partials/header.php';
@@ -20,11 +20,12 @@ require 'partials/header.php';
 <?php if ($flashError): ?><p class="alert alert-error"><?= htmlspecialchars($flashError) ?></p><?php endif; ?>
 <?php if ($flashSuccess): ?><p class="alert alert-success"><?= htmlspecialchars($flashSuccess) ?></p><?php endif; ?>
 <table>
-<tr><th>Name</th><th>Student / Staff ID</th><th>Email</th><th>Role</th><th>Joined</th><th>Actions</th></tr>
+<tr><th>Name</th><th>Student / Staff ID</th><th>Login ID</th><th>Email</th><th>Role</th><th>Joined</th><th>Actions</th></tr>
 <?php foreach ($users as $u): ?>
 <tr>
-<td><?= htmlspecialchars($u['name']) ?></td>
-<td><?= htmlspecialchars($u['id_number'] ?? '-') ?></td>
+<td><div class="name-cell"><?= avatar_html($u, 28, '../') ?> <?= htmlspecialchars($u['name']) ?></div></td>
+<td><?= htmlspecialchars($u['id_number']) ?></td>
+<td><code><?= htmlspecialchars($u['login_id']) ?></code></td>
 <td><?= htmlspecialchars($u['email']) ?></td>
 <td><?= $u['is_admin'] ? '<span class="badge badge-neutral">Admin</span>' : ($u['role'] === 'lecturer' ? '<span class="badge badge-accent">Lecturer</span>' : 'Student') ?></td>
 <td><?= htmlspecialchars(date('d M Y', strtotime($u['created_at']))) ?></td>

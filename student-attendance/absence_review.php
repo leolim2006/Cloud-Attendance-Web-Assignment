@@ -16,8 +16,8 @@ $flashSuccess = $_SESSION['flash_success'] ?? null;
 unset($_SESSION['flash_error'], $_SESSION['flash_success']);
 
 $stmt = $conn->prepare("
-    SELECT r.*, s.session_date, s.start_time, s.end_time, s.class_type, c.code, c.name AS course_name,
-           u.name AS student_name, u.id_number
+    SELECT r.id, r.session_id, r.user_id, r.reason_type, r.details, r.status, r.lecturer_note, r.reviewed_by, r.reviewed_at, r.created_at, r.updated_at, r.mc_filename, r.mc_size, s.session_date, s.start_time, s.end_time, s.class_type, c.code, c.name AS course_name,
+           u.name AS student_name, u.id_number, u.id AS student_id, u.avatar_version
     FROM absence_requests r
     JOIN class_sessions s ON s.id = r.session_id
     JOIN courses c ON c.id = s.course_id
@@ -75,14 +75,15 @@ require 'partials/header.php';
 </div>
 <?php else: ?>
 <table>
-<tr><th>Student</th><th>Class</th><th>Reason</th><th>Details</th><th>Status</th><th>Decision</th></tr>
+<tr><th>Student</th><th>Class</th><th>Reason</th><th>Details</th><th>MC</th><th>Status</th><th>Decision</th></tr>
 <?php foreach ($requests as $r): ?>
 <tr>
-<td><strong><?= htmlspecialchars($r['student_name']) ?></strong><br><span class="form-hint"><?= htmlspecialchars($r['id_number'] ?? '-') ?></span></td>
+<td><div class="name-cell"><?= avatar_html(['id' => $r['student_id'], 'name' => $r['student_name'], 'avatar_version' => $r['avatar_version']], 32) ?> <span><strong><?= htmlspecialchars($r['student_name']) ?></strong><br><span class="form-hint"><?= htmlspecialchars($r['id_number'] ?? '-') ?></span></span></div></td>
 <td><strong><?= htmlspecialchars($r['code']) ?></strong> <?= htmlspecialchars($r['class_type']) ?><br>
 <span class="form-hint"><?= htmlspecialchars(date('D, d M Y', strtotime($r['session_date']))) ?></span></td>
 <td><?= htmlspecialchars($r['reason_type']) ?></td>
 <td><?= nl2br(htmlspecialchars($r['details'])) ?></td>
+<td><?php if (!empty($r['mc_size'])): ?><a class="btn btn-secondary btn-small" href="absence_file.php?id=<?= (int)$r['id'] ?>" target="_blank" rel="noopener">View PDF</a><?php else: ?><span class="form-hint">None</span><?php endif; ?></td>
 <td><span class="badge <?= absence_badge_class($r['status']) ?>"><?= htmlspecialchars($r['status']) ?></span></td>
 <td>
 <?php if ($r['status'] === 'Pending'): ?>

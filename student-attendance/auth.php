@@ -76,7 +76,7 @@ session_start();
 // Re-read the user's role on every request, so revoking admin access or
 // deleting an account takes effect immediately instead of at next login.
 if (!empty($_SESSION['user_id'])) {
-    $stmt = $conn->prepare('SELECT name, is_admin, role FROM users WHERE id = ?');
+    $stmt = $conn->prepare('SELECT name, is_admin, role, id_number, avatar_version FROM users WHERE id = ?');
     $stmt->bind_param('i', $_SESSION['user_id']);
     $stmt->execute();
     $sessionUser = $stmt->get_result()->fetch_assoc();
@@ -85,6 +85,8 @@ if (!empty($_SESSION['user_id'])) {
         $_SESSION['user_name'] = $sessionUser['name'];
         $_SESSION['is_admin'] = (bool)$sessionUser['is_admin'];
         $_SESSION['role'] = $sessionUser['role'];
+        $_SESSION['id_number'] = $sessionUser['id_number'];
+        $_SESSION['avatar_version'] = (int)$sessionUser['avatar_version'];
     } else {
         $_SESSION = [];
         session_regenerate_id(true);
@@ -98,6 +100,15 @@ function current_user_id() {
 
 function current_user_name() {
     return $_SESSION['user_name'] ?? null;
+}
+
+function current_user_id_number() {
+    return $_SESSION['id_number'] ?? '';
+}
+
+// For avatar_html(): the logged-in user's id, name and picture version.
+function current_user_avatar_info() {
+    return ['id' => current_user_id(), 'name' => current_user_name() ?? '?', 'avatar_version' => $_SESSION['avatar_version'] ?? 0];
 }
 
 function current_user_is_admin() {

@@ -26,7 +26,7 @@ $courseId = (int)$session['course_id'];
 $semesterId = (int)(semester_for_date($conn, $session['session_date'])['id'] ?? 0);
 
 $stmt = $conn->prepare('
-    SELECT u.id AS user_id, u.id_number, u.name, u.email,
+    SELECT u.id AS user_id, u.id_number, u.name, u.email, u.avatar_version,
            a.status, a.checked_in_at, a.marked_by, m.name AS marked_by_name,
            r.status AS excuse_status, (e.id IS NOT NULL) AS is_enrolled
     FROM users u
@@ -46,6 +46,7 @@ $students = array_map(fn($r) => [
     'user_id'       => (int)$r['user_id'],
     'id_number'     => $r['id_number'],
     'name'          => $r['name'],
+    'avatar'        => (int)$r['avatar_version'] ? 'avatar.php?id=' . (int)$r['user_id'] . '&v=' . (int)$r['avatar_version'] : null,
     'email'         => $r['email'],
     'status'        => $r['status'],                       // Present, Late or null (not checked in)
     'time'          => $r['checked_in_at'] ? date('g:i:s a', strtotime($r['checked_in_at'])) : null,

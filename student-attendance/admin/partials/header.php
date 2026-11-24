@@ -1,4 +1,4 @@
-<?php $currentPage = basename($_SERVER['PHP_SELF']); ?>
+<?php require_once __DIR__ . '/../../helpers.php'; $currentPage = basename($_SERVER['PHP_SELF']); ?>
 <!DOCTYPE html>
 <html>
 <head>
@@ -27,6 +27,7 @@
 <a href="feedback.php" class="<?= $currentPage === 'feedback.php' ? 'active' : '' ?>">Feedback</a>
 <a href="messages.php" class="<?= $currentPage === 'messages.php' ? 'active' : '' ?>">Messages</a>
 <a href="users.php" class="<?= $currentPage === 'users.php' ? 'active' : '' ?>">Users</a>
+<a href="../account.php" class="nav-account"><?= avatar_html(current_user_avatar_info(), 24, '../') ?> My Account</a>
 <a href="../logout.php">Logout</a>
 <button id="theme-toggle" class="theme-toggle" type="button" aria-label="Toggle dark mode">&#9728;</button>
 </div>

@@ -9,8 +9,10 @@ $profileError = '';
 $profileSuccess = '';
 $passwordError = '';
 $passwordSuccess = '';
+$photoError = '';
+$photoSuccess = '';
 
-$stmt = $conn->prepare('SELECT name, email, id_number, faculty, date_of_birth FROM users WHERE id = ?');
+$stmt = $conn->prepare('SELECT id, name, email, id_number, login_id, faculty, date_of_birth, avatar_version FROM users WHERE id = ?');
 $stmt->bind_param('i', $uid);
 $stmt->execute();
 $user = $stmt->get_result()->fetch_assoc();
@@ -45,6 +47,36 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST' && ($_POST['form'] ?? '') === 'profile
         $user['date_of_birth'] = $date_of_birth;
         $profileSuccess = 'Profile updated.';
     }
+}
+
+// Profile picture: upload a new one, or remove it. Stored in the database so
+// every server behind the load balancer can show it.
+if ($_SERVER['REQUEST_METHOD'] === 'POST' && ($_POST['form'] ?? '') === 'photo') {
+    if (($_POST['action'] ?? '') === 'remove') {
+        $stmt = $conn->prepare('UPDATE users SET avatar = NULL, avatar_type = NULL, avatar_version = 0 WHERE id = ?');
+        $stmt->bind_param('i', $uid);
+        $stmt->execute();
+        $stmt->close();
+        $user['avatar_version'] = 0;
+        $photoSuccess = 'Profile picture removed.';
+    } else {
+        [$photoError, $mime, $bytes] = read_avatar_upload($_FILES['avatar'] ?? []);
+        if ($photoError === '') {
+            $null = null;
+            $stmt = $conn->prepare('UPDATE users SET avatar = ?, avatar_type = ?, avatar_version = avatar_version + 1 WHERE id = ?');
+            $stmt->bind_param('bsi', $null, $mime, $uid);
+            $stmt->send_long_data(0, $bytes);
+            $ok = $stmt->execute();
+            $stmt->close();
+            if ($ok) {
+                $user['avatar_version'] = (int)$conn->query('SELECT avatar_version FROM users WHERE id = ' . (int)$uid)->fetch_row()[0];
+                $photoSuccess = 'Profile picture updated.';
+            } else {
+                $photoError = 'Could not save the picture. Please try again.';
+            }
+        }
+    }
+    $_SESSION['avatar_version'] = (int)$user['avatar_version'];
 }
 
 if ($_SERVER['REQUEST_METHOD'] === 'POST' && ($_POST['form'] ?? '') === 'password') {
@@ -83,14 +115,41 @@ require 'partials/header.php';
 </div>
 
 <div class="form-card" style="margin-bottom:24px;">
+<h2>Profile Picture</h2>
+<?php if ($photoError): ?><p class="alert alert-error"><?= htmlspecialchars($photoError) ?></p><?php endif; ?>
+<?php if ($photoSuccess): ?><p class="alert alert-success"><?= htmlspecialchars($photoSuccess) ?></p><?php endif; ?>
+<div class="avatar-edit">
+<?= avatar_html($user, 96) ?>
+<div>
+<form method="post" enctype="multipart/form-data" data-no-ajax>
+<input type="hidden" name="form" value="photo">
+<input type="hidden" name="MAX_FILE_SIZE" value="<?= AVATAR_MAX_BYTES ?>">
+<input type="file" name="avatar" accept="image/jpeg,image/png,image/webp" required>
+<span class="form-hint">JPG, PNG or WebP, up to 1 MB.</span>
+<button type="submit" class="btn-small">Upload Picture</button>
+</form>
+<?php if (!empty($user['avatar_version'])): ?>
+<form method="post" data-no-ajax onsubmit="return confirm('Remove your profile picture?');">
+<input type="hidden" name="form" value="photo">
+<input type="hidden" name="action" value="remove">
+<button type="submit" class="btn-small btn-secondary">Remove Picture</button>
+</form>
+<?php endif; ?>
+</div>
+</div>
+</div>
+
+<div class="form-card" style="margin-bottom:24px;">
 <h2>Profile</h2>
 <?php if ($profileError): ?><p class="alert alert-error"><?= htmlspecialchars($profileError) ?></p><?php endif; ?>
 <?php if ($profileSuccess): ?><p class="alert alert-success"><?= htmlspecialchars($profileSuccess) ?></p><?php endif; ?>
-<form method="post">
+<form method="post" data-no-ajax>
 <input type="hidden" name="form" value="profile">
 <label>Full Name <span class="required-mark">*</span> <input type="text" name="name" value="<?= htmlspecialchars($user['name']) ?>" required></label>
 <label>Email <input type="email" value="<?= htmlspecialchars($user['email']) ?>" disabled></label>
-<label>Student ID / Staff ID <input type="text" value="<?= htmlspecialchars($user['id_number'] ?? '') ?>" disabled></label>
+<label>Student ID / Staff ID <input type="text" value="<?= htmlspecialchars($user['id_number']) ?>" disabled></label>
+<label>Login ID <input type="text" value="<?= htmlspecialchars($user['login_id']) ?>" disabled>
+<span class="form-hint">Use these digits to log in.</span></label>
 <label>Faculty <span class="required-mark">*</span>
 <select name="faculty" required>
 <option value="">-- Select Faculty / Centre --</option>
@@ -108,7 +167,7 @@ require 'partials/header.php';
 <h2>Change Password</h2>
 <?php if ($passwordError): ?><p class="alert alert-error"><?= htmlspecialchars($passwordError) ?></p><?php endif; ?>
 <?php if ($passwordSuccess): ?><p class="alert alert-success"><?= htmlspecialchars($passwordSuccess) ?></p><?php endif; ?>
-<form method="post">
+<form method="post" data-no-ajax>
 <input type="hidden" name="form" value="password">
 <label>Current Password <span class="required-mark">*</span>
 <div class="password-field">

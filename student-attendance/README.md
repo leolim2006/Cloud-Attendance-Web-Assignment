@@ -19,7 +19,24 @@ the AWS infrastructure (VPC, EC2, RDS, ELB, ASG) instead of writing app code fro
 > **class**. In the code it's a row in the `class_sessions` table, and its pages are `sessions.php`
 > and `session_*.php`. This is unrelated to the PHP login sessions stored in the `sessions` table.
 
-**New in the November 2026 update**
+**New in the November 2026 (v3) update**
+- **Login with Student / Staff ID:** IDs look like 24PMD05339 (2 digits, 3 capital letters,
+  5 digits) and people log in with the digits only (2405339). The ID shows across the system:
+  user lists, enrolments, class roster, absence requests, reports and CSV exports.
+- **Profile pictures:** everyone can upload (JPG, PNG or WebP, 1 MB) or remove a picture under
+  My Account. Pictures appear in the menu bar, user lists, the class roster, absence requests
+  and the report. They are stored in the database, so every EC2 instance can show them.
+- **MC as PDF:** an absence request needs the MC or supporting letter as a PDF (2 MB max,
+  checked by content, not just the file name). Only the student, the course's lecturer and
+  admins can open it.
+- **Search, filters and sorting on every table:** a search box, ✅ checkbox filters for columns
+  like Status, Course, Type or Role, and click any column header to sort A-Z (↥) or Z-A (↧).
+- **No more manual refresh:** tables update by themselves every 15 seconds (paused while you
+  type), and forms such as Approve, Reject, Mark or filters are sent with AJAX, so only the
+  page content changes.
+- **More demo data:** 5 lecturers, 21 students, 10 courses and 4 weeks of attendance.
+
+**Earlier in November 2026**
 - **QR check-in:** when a lecturer opens check-in, the class page shows a QR code next to the
   6-digit code, with a full-screen projector view. Scanning it opens `checkin.php?code=...`
   with the code filled in; the student still taps Check In, so a link alone never records
@@ -98,16 +115,44 @@ There's deliberately **no admin dashboard** (`admin/index.php`).
 
 ## Demo accounts
 
-Seeded by `schema.sql`:
+Seeded by `schema.sql`. **Log in with the digits of your Student / Staff ID**: the ID
+24PMD00001 is typed as `2400001` (the first 2 digits + the last 5). Typing the full ID also works.
+Each lecturer teaches 2 of the 10 courses and only sees those.
 
-| Email | Password | Role |
-|---|---|---|
-| `admin@example.com` | `admin123` | Admin (lands on the admin panel) |
-| `lecturer@example.com` | `lecturer123` | Lecturer |
-| `student@example.com` | `student123` | Student |
+| Role | Name | Student / Staff ID | Log in with | Password | Courses (teaches / enrolled) |
+|---|---|---|---|---|---|
+| Admin | Admin | 26ADM00001 | `2600001` | `admin123` | all (admin panel) |
+| Lecturer | Dr. Demo Lecturer | 10FCI00101 | `1000101` | `lecturer123` | AMIT3253, AACS2304 |
+| Student | Demo Student | 24PMD00001 | `2400001` | `student123` | AMIT3253, AACS2304, AACS2063, AMIT1014 |
+| Lecturer | Dr. Lim Siew Ling | 12FCI00102 | `1200102` | `lecturer123` | AACS2063, AACS3064 |
+| Lecturer | Mr. Ahmad Faizal bin Hassan | 15FCI00103 | `1500103` | `lecturer123` | AMIT1014, AMCS2033 |
+| Lecturer | Ms. Priya Nair | 18FCI00104 | `1800104` | `lecturer123` | AACS2284, AMIT2014 |
+| Lecturer | Dr. Wong Kar Hoe | 11FAF00105 | `1100105` | `lecturer123` | AACS2104, BACS1053 |
+| Student | Tan Wei Ming | 24PMD00002 | `2400002` | `student123` | AMIT3253, AACS2304, AACS2063, BACS1053 |
+| Student | Nur Aisyah binti Rahman | 25PMS00003 | `2500003` | `student123` | AMIT3253, AACS2304, AACS2063, AACS3064, AACS2284 |
+| Student | Rajesh Kumar | 24PMD00004 | `2400004` | `student123` | AMIT3253, AACS2304, AACS3064, AMIT1014 |
+| Student | Lee Jia Hui | 24PMD00005 | `2400005` | `student123` | AMIT3253, AACS2304, AACS3064, AMCS2033, BACS1053 |
+| Student | Chong Kai Xiang | 25PMR00006 | `2500006` | `student123` | AMIT3253, AACS2304, AACS3064, AMIT1014 |
+| Student | Siti Nurhaliza | 24PMD00007 | `2400007` | `student123` | AMIT3253, AACS2304, AACS3064, AMIT2014, BACS1053 |
+| Student | Ng Yi Ling | 24PMS00008 | `2400008` | `student123` | AMIT3253, AACS2304, AACS3064, AACS2104 |
+| Student | Muhammad Haziq | 25PMD00009 | `2500009` | `student123` | AMIT3253, AACS2304, AACS2063, AACS3064, AACS2104 |
+| Student | Kavitha Devi | 24PMD00010 | `2400010` | `student123` | AMIT3253, AACS2304, AMIT1014, AMCS2033 |
+| Student | Ooi Zhen Hao | 24PMR00011 | `2400011` | `student123` | AMIT3253, AACS2304, AACS3064, AMIT1014, AMCS2033 |
+| Student | Lim Hui Min | 25PMD00012 | `2500012` | `student123` | AMIT3253, AACS2304, AACS2063, AMIT2014 |
+| Student | Arjun Pillai | 24PMS00013 | `2400013` | `student123` | AMIT3253, AACS2304, AACS3064, AMIT1014, AACS2284 |
+| Student | Teoh Jun Wei | 24PMD00014 | `2400014` | `student123` | AACS3064, AMIT1014, AMIT2014, AACS2104 |
+| Student | Farah Nabila | 25PMD00015 | `2500015` | `student123` | AMIT1014, AMCS2033, AACS2284, AMIT2014, BACS1053 |
+| Student | Goh Shu Fen | 24PMR00016 | `2400016` | `student123` | AMCS2033, AACS2284, AACS2104, BACS1053 |
+| Student | Daniel Yap | 24PMD00017 | `2400017` | `student123` | AMIT1014, AMCS2033, AMIT2014, AACS2104, BACS1053 |
+| Student | Chan Mei Yee | 25PMS00018 | `2500018` | `student123` | AMCS2033, AACS2284, AMIT2014, AACS2104 |
+| Student | Hafiz Iskandar | 24PMD00019 | `2400019` | `student123` | AACS3064, AMIT1014, AMCS2033, AMIT2014, AACS2104 |
+| Student | Khoo Ee Lyn | 24PMD00020 | `2400020` | `student123` | AACS2063, AACS2284, AMIT2014, BACS1053 |
+| Student | Vincent Low | 25PMR00021 | `2500021` | `student123` | AACS2063, AMIT1014, AACS2284, AMIT2014, AACS2104 |
 
 Today's **AMIT3253 Cloud Computing for Business** lecture is seeded as already open for
-check-in with code **`123456`**, so you can log in as the student and check in straight away.
+check-in with code **`123456`**, so you can log in as a student and check in straight away.
+The Demo Student (`2400001`) also missed a class this week with no request yet, so the
+absence request with an MC (PDF) can be tried straight away.
 
 **Change these passwords (or the seed rows in `schema.sql`) before deploying anywhere beyond a
 local demo** — they're well-known credentials once this code is shared. There is **no public registration**: an admin creates every student, lecturer and admin account from **Users → Add User**.

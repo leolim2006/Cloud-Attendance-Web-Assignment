@@ -1,4 +1,5 @@
 <?php
+require_once __DIR__ . '/../helpers.php';
 $loggedIn = current_user_id() !== null;
 $currentPage = basename($_SERVER['PHP_SELF']);
 function nav_active($page, $current) {
@@ -50,7 +51,7 @@ function nav_active($page, $current) {
 <?php if ($loggedIn): ?>
 <div class="user-menu">
 <button type="button" class="nav-user user-menu-trigger" aria-haspopup="true" aria-expanded="false">
-<span class="user-avatar"><?= htmlspecialchars(mb_strtoupper(mb_substr(current_user_name(), 0, 1))) ?></span> Hi, <?= htmlspecialchars(current_user_name()) ?>
+<?= avatar_html(current_user_avatar_info(), 28) ?> Hi, <?= htmlspecialchars(current_user_name()) ?>
 </button>
 <div class="user-menu-dropdown">
 <?php if (current_user_is_lecturer()): ?>

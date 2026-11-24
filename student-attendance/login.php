@@ -1,17 +1,23 @@
 <?php
 require 'config.php';
 require 'auth.php';
+require 'helpers.php';
 $error = '';
+$typedId = '';
 
 if ($_SERVER['REQUEST_METHOD'] === 'POST') {
-    $email = trim($_POST['email'] ?? '');
+    $typedId = trim($_POST['login_id'] ?? '');
     $password = $_POST['password'] ?? '';
+    $loginId = normalise_login_input($typedId);
 
-    $stmt = $conn->prepare('SELECT id, name, password_hash, is_admin, role FROM users WHERE email = ?');
-    $stmt->bind_param('s', $email);
-    $stmt->execute();
-    $user = $stmt->get_result()->fetch_assoc();
-    $stmt->close();
+    $user = null;
+    if ($loginId !== null) {
+        $stmt = $conn->prepare('SELECT id, name, password_hash, is_admin, role FROM users WHERE login_id = ?');
+        $stmt->bind_param('s', $loginId);
+        $stmt->execute();
+        $user = $stmt->get_result()->fetch_assoc();
+        $stmt->close();
+    }
 
     if ($user && password_verify($password, $user['password_hash'])) {
         // New session ID on login, so a session ID planted before login
@@ -29,7 +35,7 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
         header('Location: ' . ($user['is_admin'] ? 'admin/sessions.php' : ($safeNext ?: 'index.php')));
         exit;
     } else {
-        $error = 'Invalid email or password.';
+        $error = 'Invalid ID or password.';
     }
 }
 
@@ -39,8 +45,11 @@ require 'partials/header.php';
 <div class="auth-card">
 <h1>Login</h1>
 <?php if ($error): ?><p class="alert alert-error"><?= htmlspecialchars($error) ?></p><?php endif; ?>
-<form method="post">
-<label>Email <span class="required-mark">*</span> <input type="email" name="email" required></label>
+<form method="post" data-no-ajax>
+<label>Student / Staff ID <span class="required-mark">*</span>
+<input type="text" name="login_id" value="<?= htmlspecialchars($typedId) ?>" inputmode="numeric" autocomplete="username" placeholder="e.g. 2405339" required autofocus>
+<span class="form-hint">Digits only: for 24PMD05339 type 2405339.</span>
+</label>
 <label>Password <span class="required-mark">*</span>
 <div class="password-field">
 <input type="password" name="password" required>
