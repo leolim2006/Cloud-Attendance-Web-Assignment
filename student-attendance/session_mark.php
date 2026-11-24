@@ -1,48 +1,114 @@
 <?php
-// Enhancement 2 (lecturer): manually mark a student Present/Late for a class
-// that has started (e.g. the student's phone died). Recorded with marked_by
-// so it's auditable, and protected by the same unique key as normal check-in.
+// Enhancement 2 (lecturer): manage a student's attendance for a class that
+// has started (e.g. the student's phone died, or the lecturer needs to
+// correct a mistake). A lecturer can:
+//   - mark a student Present or Late,
+//   - change an existing record (including one the student made themselves),
+//   - set a student back to "Not checked in" (removes the record).
+// Every change records who made it in marked_by so it's auditable, and the
+// unique key on (class, student) still means a student never has two records.
+//
+// Called by fetch() from session_view.php (ajax=1, replies with JSON) and
+// still works as a plain form post (redirects back with a flash message).
 require 'config.php';
 require 'auth.php';
 require 'helpers.php';
 require_lecturer();
 
-$sessionId = (int)($_POST['session_id'] ?? 0);
-if ($_SERVER['REQUEST_METHOD'] === 'POST') {
-    $uid = current_user_id();
-    $studentId = (int)($_POST['user_id'] ?? 0);
-    $status = $_POST['status'] ?? '';
-    $session = lecturer_session($conn, $uid, $sessionId);
+$ajax = !empty($_POST['ajax']);
 
-    if (!$session) {
-        $_SESSION['flash_error'] = 'Class not found or you do not teach this course.';
-    } elseif (!in_array($status, ['Present', 'Late'], true)) {
-        $_SESSION['flash_error'] = 'Please choose Present or Late.';
-    } elseif (strtotime($session['session_date'] . ' ' . $session['start_time']) > time()) {
-        $_SESSION['flash_error'] = 'You can only mark attendance once the class has started.';
-    } else {
-        $semesterId = (int)(semester_for_date($conn, $session['session_date'])['id'] ?? 0);
-        $courseId = (int)$session['course_id'];
-        $stmt = $conn->prepare('SELECT u.name FROM enrolments e JOIN users u ON u.id = e.user_id WHERE e.user_id = ? AND e.course_id = ? AND e.semester_id = ?');
-        $stmt->bind_param('iii', $studentId, $courseId, $semesterId);
-        $stmt->execute();
-        $student = $stmt->get_result()->fetch_assoc();
-        $stmt->close();
-
-        if (!$student) {
-            $_SESSION['flash_error'] = 'That student is not enrolled in this course for the semester.';
-        } else {
-            $stmt = $conn->prepare('INSERT INTO attendance (session_id, user_id, status, marked_by) VALUES (?, ?, ?, ?)');
-            $stmt->bind_param('iisi', $sessionId, $studentId, $status, $uid);
-            if ($stmt->execute()) {
-                $_SESSION['flash_success'] = $student['name'] . ' marked ' . $status . '.';
-            } else {
-                $_SESSION['flash_error'] = $stmt->errno === 1062 ? $student['name'] . ' has already checked in.' : 'Could not save attendance.';
-            }
-            $stmt->close();
+function mark_reply($ajax, $sessionId, $ok, $message) {
+    if ($ajax) {
+        header('Content-Type: application/json');
+        header('Cache-Control: no-store');
+        if (!$ok) {
+            http_response_code(400);
         }
+        echo json_encode(['ok' => $ok, 'message' => $message]);
+        exit;
     }
+    $_SESSION[$ok ? 'flash_success' : 'flash_error'] = $message;
+    header('Location: session_view.php?id=' . $sessionId);
+    exit;
 }
 
-header('Location: session_view.php?id=' . $sessionId);
-exit;
+if ($_SERVER['REQUEST_METHOD'] !== 'POST') {
+    header('Location: sessions.php');
+    exit;
+}
+
+$uid = current_user_id();
+$sessionId = (int)($_POST['session_id'] ?? 0);
+$studentId = (int)($_POST['user_id'] ?? 0);
+$status = $_POST['status'] ?? '';
+$session = lecturer_session($conn, $uid, $sessionId);
+
+if (!$session) {
+    mark_reply($ajax, $sessionId, false, 'Class not found or you do not teach this course.');
+}
+// "Absent" = not checked in: the record is removed (attendance only stores
+// Present and Late).
+if (!in_array($status, ['Present', 'Late', 'Absent'], true)) {
+    mark_reply($ajax, $sessionId, false, 'Please choose Present, Late or Not checked in.');
+}
+if (strtotime($session['session_date'] . ' ' . $session['start_time']) > time()) {
+    mark_reply($ajax, $sessionId, false, 'You can only change attendance once the class has started.');
+}
+
+$semesterId = (int)(semester_for_date($conn, $session['session_date'])['id'] ?? 0);
+$courseId = (int)$session['course_id'];
+
+$conn->begin_transaction();
+
+$stmt = $conn->prepare('SELECT u.name, a.status AS current_status
+    FROM users u
+    LEFT JOIN enrolments e ON e.user_id = u.id AND e.course_id = ? AND e.semester_id = ?
+    LEFT JOIN attendance a ON a.session_id = ? AND a.user_id = u.id
+    WHERE u.id = ? AND (e.id IS NOT NULL OR a.id IS NOT NULL)
+    FOR UPDATE');
+$stmt->bind_param('iiii', $courseId, $semesterId, $sessionId, $studentId);
+$stmt->execute();
+$student = $stmt->get_result()->fetch_assoc();
+$stmt->close();
+
+if (!$student) {
+    $conn->rollback();
+    mark_reply($ajax, $sessionId, false, 'That student is not enrolled in this course for the semester.');
+}
+
+$name = $student['name'];
+$current = $student['current_status']; // null when there is no record yet
+
+if ($status === 'Absent') {
+    if ($current === null) {
+        $conn->rollback();
+        mark_reply($ajax, $sessionId, true, $name . ' is already not checked in.');
+    }
+    $stmt = $conn->prepare('DELETE FROM attendance WHERE session_id = ? AND user_id = ?');
+    $stmt->bind_param('ii', $sessionId, $studentId);
+    $ok = $stmt->execute();
+    $stmt->close();
+    $message = $name . ' set to not checked in (was ' . $current . ').';
+} elseif ($current === null) {
+    $stmt = $conn->prepare('INSERT INTO attendance (session_id, user_id, status, marked_by) VALUES (?, ?, ?, ?)');
+    $stmt->bind_param('iisi', $sessionId, $studentId, $status, $uid);
+    $ok = $stmt->execute();
+    $stmt->close();
+    $message = $name . ' marked ' . $status . '.';
+} elseif ($current === $status) {
+    $conn->rollback();
+    mark_reply($ajax, $sessionId, true, $name . ' is already marked ' . $status . '.');
+} else {
+    $stmt = $conn->prepare('UPDATE attendance SET status = ?, marked_by = ? WHERE session_id = ? AND user_id = ?');
+    $stmt->bind_param('siii', $status, $uid, $sessionId, $studentId);
+    $ok = $stmt->execute();
+    $stmt->close();
+    $message = $name . ' changed from ' . $current . ' to ' . $status . '.';
+}
+
+if ($ok) {
+    $conn->commit();
+    mark_reply($ajax, $sessionId, true, $message);
+}
+$conn->rollback();
+mark_reply($ajax, $sessionId, false, 'Could not save attendance. Please try again.');

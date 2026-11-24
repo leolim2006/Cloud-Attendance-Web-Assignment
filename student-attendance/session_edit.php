@@ -28,6 +28,10 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
         $error = 'End time must be after the start time.';
     } elseif (!semester_for_date($conn, $session_date)) {
         $error = 'That date is not within any semester.';
+    } elseif ($session_date !== $session['session_date'] && class_has_attendance($conn, $id)) {
+        // Attendance is recorded against the day the class was held. Moving it
+        // would leave check-ins on a different date (or semester) than the class.
+        $error = 'This class already has attendance records, so its date cannot be changed. Create a new class for the new date instead.';
     } else {
         // If check-in is open and the class moves or its end time changes,
         // make check-in follow the new end time (or close it if that has

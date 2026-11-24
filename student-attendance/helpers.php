@@ -402,6 +402,16 @@ function lecturer_owns_course($conn, $lecturerId, $courseId) {
     return $owns;
 }
 
+// True if anyone has checked in (or been marked) for this class.
+function class_has_attendance($conn, $sessionId) {
+    $stmt = $conn->prepare('SELECT 1 FROM attendance WHERE session_id = ? LIMIT 1');
+    $stmt->bind_param('i', $sessionId);
+    $stmt->execute();
+    $has = (bool)$stmt->get_result()->fetch_assoc();
+    $stmt->close();
+    return $has;
+}
+
 // Loads a session (with its course) only if the given lecturer teaches it.
 function lecturer_session($conn, $lecturerId, $sessionId) {
     $stmt = $conn->prepare('

@@ -5,7 +5,7 @@ require 'helpers.php';
 require_lecturer();
 
 if ($_SERVER['REQUEST_METHOD'] === 'POST') {
-    $id = (int)$_POST['id'];
+    $id = (int)($_POST['id'] ?? 0);
     $session = lecturer_session($conn, current_user_id(), $id);
 
     if ($session) {
