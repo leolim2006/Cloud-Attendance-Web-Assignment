@@ -112,7 +112,7 @@ require 'partials/header.php';
 <?php if (!current_user_is_lecturer()): ?>
 <form method="post">
 <label>Check-In Code <span class="required-mark">*</span>
-<input type="text" name="code" inputmode="numeric" pattern="[0-9]{6}" minlength="6" maxlength="6" title="6-digit code" placeholder="e.g. 482913" autocomplete="off" autofocus oninput="this.value=this.value.replace(/[^0-9]/g,'')" class="code-input" value="<?= htmlspecialchars($prefill) ?>" required>
+<input type="text" name="code" inputmode="numeric" pattern="[0-9]{6}" minlength="6" maxlength="6" title="6-digit code" placeholder="e.g. 123456" autocomplete="off" oninput="this.value=this.value.replace(/[^0-9]/g,'')" autofocus class="code-input" value="<?= htmlspecialchars($prefill) ?>" required>
 </label>
 <button type="submit" class="btn-block">Check In</button>
 </form>
