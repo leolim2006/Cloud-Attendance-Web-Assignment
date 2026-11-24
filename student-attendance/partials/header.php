@@ -34,7 +34,9 @@ function nav_active($page, $current) {
 <a href="index.php" class="<?= trim(nav_active('index.php', $currentPage)) ?>">Home</a>
 <a href="courses.php" class="<?= trim(nav_active('courses.php', $currentPage)) ?>">Courses</a>
 <a href="schedule.php" class="<?= trim(nav_active('schedule.php', $currentPage)) ?>">Schedule</a>
+<?php if (!current_user_is_lecturer()): ?>
 <a href="checkin.php" class="<?= trim(nav_active('checkin.php', $currentPage)) ?>">Check In</a>
+<?php endif; ?>
 <?php if (current_user_is_lecturer()): ?>
 <a href="attendance_report.php" class="<?= trim(nav_active('attendance_report.php', $currentPage)) ?>">Report</a>
 <a href="absence_review.php" class="<?= trim(nav_active('absence_review.php', $currentPage)) ?>">Absences</a>
