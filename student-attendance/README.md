@@ -34,7 +34,8 @@ the AWS infrastructure (VPC, EC2, RDS, ELB, ASG) instead of writing app code fro
 - **No more manual refresh:** tables update by themselves every 15 seconds (paused while you
   type), and forms such as Approve, Reject, Mark or filters are sent with AJAX, so only the
   page content changes.
-- **More demo data:** 5 lecturers, 21 students, 10 courses and 4 weeks of attendance.
+- **More demo data:** 5 lecturers, 21 students, 10 courses and 4 weeks of attendance. Every demo
+  account has a profile picture (also in `assets/demo-avatars/`, named by login ID).
 
 **Earlier in November 2026**
 - **QR check-in:** when a lecturer opens check-in, the class page shows a QR code next to the
