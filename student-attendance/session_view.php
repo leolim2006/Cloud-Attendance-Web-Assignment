@@ -17,21 +17,7 @@ unset($_SESSION['flash_error'], $_SESSION['flash_success']);
 // Students enrolled in this course for the semester this session falls in.
 $semesterId = (int)(semester_for_date($conn, $session['session_date'])['id'] ?? 0);
 
-// Enrolled students who haven't checked in yet.
-$stmt = $conn->prepare('
-    SELECT u.id AS user_id, u.id_number, u.name, u.email, r.status AS excuse_status
-    FROM enrolments e
-    JOIN users u ON u.id = e.user_id
-    LEFT JOIN attendance a ON a.session_id = ? AND a.user_id = e.user_id
-    LEFT JOIN absence_requests r ON r.session_id = ? AND r.user_id = e.user_id
-    WHERE e.course_id = ? AND e.semester_id = ? AND a.id IS NULL
-    ORDER BY u.name
-');
 $courseId = (int)$session['course_id'];
-$stmt->bind_param('iiii', $id, $id, $courseId, $semesterId);
-$stmt->execute();
-$notCheckedIn = $stmt->get_result()->fetch_all(MYSQLI_ASSOC);
-$stmt->close();
 
 $stmt = $conn->prepare('SELECT COUNT(*) AS c FROM enrolments WHERE course_id = ? AND semester_id = ?');
 $stmt->bind_param('ii', $courseId, $semesterId);
@@ -103,63 +89,37 @@ e.g. for a student who had trouble checking in.</p>
 </div>
 <div class="card">
 <h3>Checked In</h3>
-<p class="stat-value"><span id="checked-in-count">&hellip;</span> / <?= (int)$enrolled ?></p>
+<p class="stat-value"><span id="checked-in-count">&hellip;</span> / <span id="enrolled-count"><?= (int)$enrolled ?></span></p>
 <p class="stat-label">Updates automatically every 5 seconds.</p>
 </div>
 </div>
 </section>
 
 <section>
-<h2>Checked In</h2>
-<table id="check-in-table">
-<tr><th>Student ID</th><th>Name</th><th>Time</th><th>Status</th></tr>
+<h2>Attendance</h2>
+<p class="form-hint" id="manage-hint">You can change anyone's attendance after the class starts, including check-ins the student made themselves. Choose a status and press Save.</p>
+<div id="flash" role="status"></div>
+<table id="roster">
+<thead><tr><th>Student ID</th><th>Name</th><th>Email</th><th>Status</th><th>Time</th><th>Absence Request</th><th class="manage-col">Manage</th></tr></thead>
+<tbody></tbody>
 </table>
-<div class="empty-state" id="check-in-empty" style="display:none;">
-<div class="empty-state-icon">&#9203;</div>
-<p>No one has checked in yet.</p>
-</div>
-</section>
-
-<section>
-<h2>Not Yet Checked In</h2>
-<?php if (empty($notCheckedIn)): ?>
-<div class="empty-state">
-<div class="empty-state-icon">&#127881;</div>
-<p>Every enrolled student has checked in.</p>
-</div>
-<?php else: ?>
-<table>
-<?php $classStarted = strtotime($session['session_date'] . ' ' . $session['start_time']) <= time(); ?>
-<tr><th>Student ID</th><th>Name</th><th>Email</th><th>Absence Request</th><?php if ($classStarted): ?><th>Mark Manually</th><?php endif; ?></tr>
-<?php foreach ($notCheckedIn as $s): ?>
-<tr>
-<td><?= htmlspecialchars($s['id_number'] ?? '-') ?></td>
-<td><?= htmlspecialchars($s['name']) ?></td>
-<td><?= htmlspecialchars($s['email']) ?></td>
-<td><?= $s['excuse_status'] ? '<span class="badge ' . absence_badge_class($s['excuse_status']) . '">' . htmlspecialchars($s['excuse_status']) . '</span>' : '&mdash;' ?></td>
-<?php if ($classStarted): ?>
-<td>
-<form action="session_mark.php" method="post" style="display:inline" onsubmit="return confirm('Mark ' + <?= js_attr($s['name']) ?> + ' as ' + this.status.value + '?');">
-<input type="hidden" name="session_id" value="<?= (int)$session['id'] ?>">
-<input type="hidden" name="user_id" value="<?= (int)$s['user_id'] ?>">
-<select name="status" class="select-small"><option>Present</option><option>Late</option></select>
-<button type="submit" class="btn-small">Mark</button>
-</form>
-</td>
-<?php endif; ?>
-</tr>
-<?php endforeach; ?>
-</table>
-<p class="form-hint">This list is as of page load &mdash; <a href="session_view.php?id=<?= (int)$session['id'] ?>">refresh</a> to update it.</p>
-<?php endif; ?>
+<p class="form-hint" id="refresh-note">Updates automatically every 5 seconds.</p>
 </section>
 
 <script>
 (function () {
-    var table = document.getElementById('check-in-table');
-    var empty = document.getElementById('check-in-empty');
+    var sessionId = <?= (int)$session['id'] ?>;
+    var tbody = document.querySelector('#roster tbody');
+    var manageCol = document.querySelector('#roster .manage-col');
+    var manageHint = document.getElementById('manage-hint');
     var count = document.getElementById('checked-in-count');
+    var enrolledEl = document.getElementById('enrolled-count');
+    var flash = document.getElementById('flash');
+    var note = document.getElementById('refresh-note');
     var badgeClass = { Present: 'badge-success', Late: 'badge-warning' };
+    var excuseClass = { Approved: 'badge-success', Rejected: 'badge-danger', Pending: 'badge-warning' };
+    var NOTE_OK = 'Updates automatically every 5 seconds.';
+    var lastData = null;
 
     function cell(text) {
         var td = document.createElement('td');
@@ -167,35 +127,144 @@ e.g. for a student who had trouble checking in.</p>
         return td;
     }
 
-    function refresh() {
-        fetch('session_status.php?id=<?= (int)$session['id'] ?>')
-            .then(function (res) { return res.json(); })
-            .then(function (data) {
-                count.textContent = data.checked_in;
-                while (table.rows.length > 1) {
-                    table.deleteRow(1);
-                }
-                data.check_ins.forEach(function (c) {
-                    var tr = document.createElement('tr');
-                    tr.appendChild(cell(c.id_number || '-'));
-                    tr.appendChild(cell(c.name));
-                    tr.appendChild(cell(c.time));
-                    var td = document.createElement('td');
-                    var badge = document.createElement('span');
-                    badge.className = 'badge ' + (badgeClass[c.status] || 'badge-neutral');
-                    badge.textContent = c.status;
-                    td.appendChild(badge);
-                    tr.appendChild(td);
-                    table.appendChild(tr);
-                });
-                table.style.display = data.check_ins.length ? '' : 'none';
-                empty.style.display = data.check_ins.length ? 'none' : '';
-            })
-            .catch(function () { /* try again on the next tick */ });
+    function badge(text, cls) {
+        var span = document.createElement('span');
+        span.className = 'badge ' + cls;
+        span.textContent = text;
+        return span;
     }
 
-    refresh();
-    setInterval(refresh, 5000);
+    function showFlash(ok, message) {
+        flash.className = 'alert ' + (ok ? 'alert-success' : 'alert-error');
+        flash.textContent = message;
+    }
+
+    // True while the lecturer is part-way through changing a row, so the
+    // 5-second refresh doesn't wipe their choice.
+    function isEditing() {
+        var sel = tbody.querySelectorAll('select');
+        for (var i = 0; i < sel.length; i++) {
+            if (sel[i].value !== sel[i].getAttribute('data-orig')) return true;
+        }
+        return tbody.contains(document.activeElement) && document.activeElement.tagName === 'SELECT';
+    }
+
+    function manageCell(s) {
+        var td = document.createElement('td');
+        var form = document.createElement('form');
+        form.style.display = 'inline';
+        var select = document.createElement('select');
+        select.name = 'status';
+        select.className = 'select-small';
+        var current = s.status || 'Absent';
+        select.setAttribute('data-orig', current);
+        [['Present', 'Present'], ['Late', 'Late'], ['Absent', 'Not checked in']].forEach(function (o) {
+            var opt = document.createElement('option');
+            opt.value = o[0];
+            opt.textContent = o[1];
+            if (o[0] === current) opt.selected = true;
+            select.appendChild(opt);
+        });
+        var btn = document.createElement('button');
+        btn.type = 'submit';
+        btn.className = 'btn-small';
+        btn.textContent = s.status ? 'Save' : 'Mark';
+        form.appendChild(select);
+        form.appendChild(document.createTextNode(' '));
+        form.appendChild(btn);
+        form.addEventListener('submit', function (e) {
+            e.preventDefault();
+            var chosen = select.value;
+            if (chosen === current) {
+                showFlash(true, s.name + ' is already ' + (s.status || 'not checked in') + '.');
+                return;
+            }
+            var label = select.options[select.selectedIndex].textContent;
+            var question = !s.status
+                ? 'Mark ' + s.name + ' as ' + label + '?'
+                : chosen === 'Absent'
+                    ? 'Set ' + s.name + ' to not checked in? This removes their ' + s.status + ' record.'
+                    : 'Change ' + s.name + ' from ' + s.status + ' to ' + label + '?';
+            if (!confirm(question)) return;
+            var body = new FormData();
+            body.append('ajax', '1');
+            body.append('session_id', sessionId);
+            body.append('user_id', s.user_id);
+            body.append('status', chosen);
+            btn.disabled = true;
+            fetch('session_mark.php', { method: 'POST', body: body, credentials: 'same-origin' })
+                .then(function (res) { return res.json(); })
+                .then(function (data) {
+                    showFlash(data.ok, data.message);
+                    select.setAttribute('data-orig', chosen); // stop isEditing() holding the refresh back
+                    refresh(true);
+                })
+                .catch(function () {
+                    showFlash(false, 'Could not save. Reload the page and log in again if your session expired.');
+                    btn.disabled = false;
+                });
+        });
+        td.appendChild(form);
+        return td;
+    }
+
+    function render(data) {
+        var canMark = data.can_mark;
+        manageCol.style.display = canMark ? '' : 'none';
+        manageHint.textContent = canMark
+            ? 'You can change anyone’s attendance, including check-ins the student made themselves. Choose a status and press Save.'
+            : 'You can mark or change attendance once the class has started.';
+        while (tbody.rows.length) tbody.deleteRow(0);
+        if (!data.students.length) {
+            var tr0 = document.createElement('tr');
+            var td0 = cell('No students are enrolled in this course for this semester.');
+            td0.colSpan = 7;
+            tr0.appendChild(td0);
+            tbody.appendChild(tr0);
+            return;
+        }
+        data.students.forEach(function (s) {
+            var tr = document.createElement('tr');
+            tr.appendChild(cell(s.id_number || '-'));
+            tr.appendChild(cell(s.name));
+            tr.appendChild(cell(s.email));
+            var st = document.createElement('td');
+            st.appendChild(s.status ? badge(s.status, badgeClass[s.status] || 'badge-neutral') : badge('Not checked in', 'badge-neutral'));
+            tr.appendChild(st);
+            var time = s.time ? s.time + (s.marked_by ? ' (by ' + s.marked_by + ')' : '') : '—';
+            tr.appendChild(cell(time));
+            var ex = document.createElement('td');
+            if (s.excuse_status) ex.appendChild(badge(s.excuse_status, excuseClass[s.excuse_status] || 'badge-neutral'));
+            else ex.textContent = '—';
+            tr.appendChild(ex);
+            if (canMark) tr.appendChild(manageCell(s));
+            tbody.appendChild(tr);
+        });
+    }
+
+    function refresh(force) {
+        fetch('session_status.php?id=' + sessionId, { cache: 'no-store', credentials: 'same-origin' })
+            .then(function (res) {
+                if (!res.ok) throw new Error('status ' + res.status);
+                return res.json();
+            })
+            .then(function (data) {
+                count.textContent = data.checked_in;
+                enrolledEl.textContent = data.enrolled;
+                note.textContent = NOTE_OK;
+                note.className = 'form-hint';
+                if (!force && isEditing()) return;
+                lastData = JSON.stringify(data);
+                render(data);
+            })
+            .catch(function () {
+                note.textContent = 'Could not refresh the list. Check your connection; if you were logged out, reload the page.';
+                note.className = 'form-hint alert-error';
+            });
+    }
+
+    refresh(true);
+    setInterval(function () { refresh(false); }, 5000);
 })();
 </script>
 <p><a class="btn btn-secondary btn-small" href="sessions.php">Back to my classes</a></p>
@@ -210,12 +279,21 @@ e.g. for a student who had trouble checking in.</p>
     box.innerHTML = qr.createSvgTag({ cellSize: 6, margin: 2, scalable: true });
     var panel = document.getElementById('qr-panel');
     var btn = document.getElementById('qr-fullscreen');
+    var card = panel.closest('.card');
+    // The card lifts on hover (CSS transform), which would trap the fixed
+    // full-screen view inside the card - qr-active turns that off while the
+    // projector is showing, and qr-open stops the page scrolling behind it.
+    function setProjector(on) {
+        panel.classList.toggle('qr-projector', on);
+        if (card) card.classList.toggle('qr-active', on);
+        document.body.classList.toggle('qr-open', on);
+        btn.innerHTML = on ? '&#10005; Close' : '&#9974; Show on projector';
+    }
     btn.addEventListener('click', function () {
-        panel.classList.toggle('qr-projector');
-        btn.innerHTML = panel.classList.contains('qr-projector') ? '&#10005; Close' : '&#9974; Show on projector';
+        setProjector(!panel.classList.contains('qr-projector'));
     });
     document.addEventListener('keydown', function (e) {
-        if (e.key === 'Escape' && panel.classList.contains('qr-projector')) btn.click();
+        if (e.key === 'Escape' && panel.classList.contains('qr-projector')) setProjector(false);
     });
 })();
 </script>

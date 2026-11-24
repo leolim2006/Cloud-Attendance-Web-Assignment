@@ -71,10 +71,15 @@ if (current_user_is_lecturer()) {
                 $stmt = $conn->prepare('INSERT INTO attendance (session_id, user_id, status) VALUES (?, ?, ?)');
                 $stmt->bind_param('iis', $sessionId, $uid, $status);
                 $ok = $stmt->execute();
+                $errno = $stmt->errno;
                 $stmt->close();
                 if ($ok) {
                     $conn->commit();
                     $success = 'Checked in to ' . $session['code'] . ' ' . $session['course_name'] . ' at ' . date('g:i a') . ' - marked ' . $status . '.';
+                } elseif ($errno === 1062) {
+                    // Double tap, or the lecturer marked this student at the same moment.
+                    $conn->rollback();
+                    $success = 'You have already checked in to ' . $session['code'] . ' ' . $session['course_name'] . '.';
                 } else {
                     $conn->rollback();
                     $error = 'Could not record your check-in. Please try again.';
