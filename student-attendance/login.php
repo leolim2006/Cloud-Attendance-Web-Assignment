@@ -47,8 +47,9 @@ require 'partials/header.php';
 <?php if ($error): ?><p class="alert alert-error"><?= htmlspecialchars($error) ?></p><?php endif; ?>
 <form method="post" data-no-ajax>
 <label>Student / Staff ID <span class="required-mark">*</span>
-<input type="text" name="login_id" value="<?= htmlspecialchars($typedId) ?>" inputmode="numeric" autocomplete="username" placeholder="e.g. 2405339" required autofocus>
-<span class="form-hint">Digits only: for 24PMD05339 type 2405339.</span>
+<input type="text" name="login_id" value="<?= htmlspecialchars(preg_replace('/\D/', '', $typedId)) ?>" inputmode="numeric" maxlength="7" minlength="7" pattern="[0-9]{7}" title="7 digits, e.g. 2405339" autocomplete="username" placeholder="e.g. 2405339" required autofocus
+ oninput="this.value = this.value.replace(/\D/g, '').slice(0, 7)">
+<span class="form-hint">7 digits only: for 24PMD05339 type 2405339.</span>
 </label>
 <label>Password <span class="required-mark">*</span>
 <div class="password-field">
