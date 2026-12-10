@@ -19,6 +19,7 @@ $stmt->close();
 
 $courseId = (int)($_GET['course_id'] ?? ($myCourses[0]['id'] ?? 0));
 if ($courseId && !lecturer_owns_course($conn, $uid, $courseId)) {
+    http_response_code(403);
     die('You do not teach this course.');
 }
 $course = null;

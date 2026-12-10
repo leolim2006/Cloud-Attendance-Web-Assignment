@@ -7,6 +7,7 @@ require_lecturer();
 $id = (int)($_GET['id'] ?? 0);
 $session = lecturer_session($conn, current_user_id(), $id);
 if (!$session) {
+    http_response_code(404);
     die('Class not found or you do not teach this course.');
 }
 $session = ensure_numeric_check_in_code($conn, $session);

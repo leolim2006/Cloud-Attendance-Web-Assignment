@@ -10,6 +10,7 @@ $error = '';
 
 $session = lecturer_session($conn, $uid, $id);
 if (!$session) {
+    http_response_code(404);
     die('Class not found or you do not teach this course.');
 }
 

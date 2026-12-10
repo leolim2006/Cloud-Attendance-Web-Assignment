@@ -23,6 +23,7 @@ if ($id > 0) {
     $request = $stmt->get_result()->fetch_assoc();
     $stmt->close();
     if (!$request) {
+        http_response_code(404);
         die('Request not found.');
     }
     if ($request['status'] !== 'Pending') {

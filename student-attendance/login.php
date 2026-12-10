@@ -2,6 +2,10 @@
 require 'config.php';
 require 'auth.php';
 require 'helpers.php';
+if (current_user_id()) {
+    header('Location: ' . (current_user_is_admin() ? 'admin/sessions.php' : 'index.php'));
+    exit;
+}
 $error = '';
 $typedId = '';
 

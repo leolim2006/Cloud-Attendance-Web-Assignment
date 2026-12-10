@@ -19,7 +19,8 @@
 <body>
 <nav class="navbar">
 <a class="brand" href="sessions.php"><img src="../assets/tarumt-logo.png" alt="TAR UMT" class="brand-logo">Admin &middot; Student Attendance System</a>
-<div class="nav-links">
+<button type="button" class="nav-toggle" id="nav-toggle" aria-label="Open menu" aria-expanded="false"><span></span><span></span><span></span></button>
+<div class="nav-links" id="nav-links">
 <a href="sessions.php" class="<?= $currentPage === 'sessions.php' ? 'active' : '' ?>">Classes</a>
 <a href="semesters.php" class="<?= $currentPage === 'semesters.php' ? 'active' : '' ?>">Semesters</a>
 <a href="courses.php" class="<?= $currentPage === 'courses.php' ? 'active' : '' ?>">Courses</a>

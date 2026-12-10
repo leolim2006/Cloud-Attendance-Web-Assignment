@@ -17,6 +17,7 @@ $session = $stmt->get_result()->fetch_assoc();
 $stmt->close();
 
 if (!$session) {
+    http_response_code(404);
     die('Class not found.');
 }
 

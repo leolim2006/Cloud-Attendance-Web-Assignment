@@ -15,6 +15,7 @@ $course = $stmt->get_result()->fetch_assoc();
 $stmt->close();
 
 if (!$course) {
+    http_response_code(404);
     die('Course not found.');
 }
 

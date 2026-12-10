@@ -85,7 +85,8 @@ if ($conn->connect_error) {
     // otherwise a target group would keep routing real traffic to an
     // instance that can't reach its database.
     http_response_code(500);
-    die('Database connection failed: ' . $conn->connect_error);
+    error_log('Database connection failed: ' . $conn->connect_error);
+    die('Database connection failed. Please try again in a minute.');
 }
 
 // Keep MySQL's NOW()/CURRENT_TIMESTAMP in step with the PHP timezone above -

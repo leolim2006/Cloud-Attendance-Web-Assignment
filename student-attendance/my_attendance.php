@@ -3,6 +3,11 @@ require 'config.php';
 require 'auth.php';
 require 'helpers.php';
 require_login();
+// Lecturers have no attendance of their own: their view is the report.
+if (current_user_is_lecturer()) {
+    header('Location: attendance_report.php');
+    exit;
+}
 
 $uid = current_user_id();
 $semesters = semester_options($conn);

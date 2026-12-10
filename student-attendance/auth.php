@@ -162,3 +162,21 @@ const PUBLIC_PAGES = ['login.php', 'register.php'];
 if (!in_array(basename($_SERVER['SCRIPT_FILENAME'] ?? ''), PUBLIC_PAGES, true)) {
     require_login();
 }
+
+// Admins work in the admin panel. The student pages below would treat them as
+// a student with no courses, so send them to the matching admin page instead.
+const ADMIN_REDIRECTS = [
+    'index.php' => 'admin/sessions.php',
+    'schedule.php' => 'admin/sessions.php',
+    'checkin.php' => 'admin/sessions.php',
+    'my_attendance.php' => 'admin/sessions.php',
+    'absence_requests.php' => 'admin/sessions.php',
+    'absence_request_form.php' => 'admin/sessions.php',
+    'feedback.php' => 'admin/feedback.php',
+];
+$scriptName = basename($_SERVER['SCRIPT_FILENAME'] ?? '');
+if (current_user_is_admin() && isset(ADMIN_REDIRECTS[$scriptName])
+    && basename(dirname($_SERVER['SCRIPT_FILENAME'] ?? '')) !== 'admin') {
+    header('Location: ' . ADMIN_REDIRECTS[$scriptName]);
+    exit;
+}

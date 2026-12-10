@@ -27,6 +27,16 @@
     updateIcon();
 })();
 </script>
+<script>
+(function () {
+    var t = document.getElementById('nav-toggle'), links = document.getElementById('nav-links');
+    if (!t || !links) return;
+    t.addEventListener('click', function () {
+        var open = links.classList.toggle('open');
+        t.setAttribute('aria-expanded', open ? 'true' : 'false');
+    });
+})();
+</script>
 <script src="../assets/js/app.js?v=<?= @filemtime(__DIR__ . '/../../assets/js/app.js') ?>"></script>
 </body>
 </html>

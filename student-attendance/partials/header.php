@@ -28,10 +28,18 @@ function nav_active($page, $current) {
 </head>
 <body>
 <nav class="navbar">
-<a class="brand" href="index.php"><img src="assets/tarumt-logo.png" alt="TAR UMT" class="brand-logo">Student Attendance System</a>
+<a class="brand" href="<?= ($loggedIn && (function_exists('current_user_is_admin') && current_user_is_admin())) ? 'admin/sessions.php' : 'index.php' ?>"><img src="assets/tarumt-logo.png" alt="TAR UMT" class="brand-logo"><?= ($loggedIn && (function_exists('current_user_is_admin') && current_user_is_admin())) ? 'Admin &middot; ' : '' ?>Student Attendance System</a>
 <button type="button" class="nav-toggle" id="nav-toggle" aria-label="Open menu" aria-expanded="false"><span></span><span></span><span></span></button>
 <div class="nav-links" id="nav-links">
-<?php if ($loggedIn): ?>
+<?php if ($loggedIn && (function_exists('current_user_is_admin') && current_user_is_admin())): ?>
+<a href="admin/sessions.php">Classes</a>
+<a href="admin/semesters.php">Semesters</a>
+<a href="admin/courses.php">Courses</a>
+<a href="admin/enrolments.php">Enrolments</a>
+<a href="admin/feedback.php">Feedback</a>
+<a href="admin/messages.php">Messages</a>
+<a href="admin/users.php">Users</a>
+<?php elseif ($loggedIn): ?>
 <a href="index.php" class="<?= trim(nav_active('index.php', $currentPage)) ?>">Home</a>
 <a href="courses.php" class="<?= trim(nav_active('courses.php', $currentPage)) ?>">Courses</a>
 <a href="schedule.php" class="<?= trim(nav_active('schedule.php', $currentPage)) ?>">Schedule</a>
@@ -54,7 +62,8 @@ function nav_active($page, $current) {
 <?= avatar_html(current_user_avatar_info(), 28) ?> Hi, <?= htmlspecialchars(current_user_name()) ?>
 </button>
 <div class="user-menu-dropdown">
-<?php if (current_user_is_lecturer()): ?>
+<?php if ((function_exists('current_user_is_admin') && current_user_is_admin())): ?>
+<?php elseif (current_user_is_lecturer()): ?>
 <a href="sessions.php">My Classes</a>
 <a href="attendance_report.php">Attendance Report</a>
 <a href="absence_review.php">Absence Requests</a>
